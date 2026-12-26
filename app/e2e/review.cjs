@@ -95,6 +95,18 @@ run(__filename, async ({ base, newPage, check, step, until, scheme, out }) => {
     await btn('返回').last().click(); await wait(400);
   });
 
+  await step('a post deleted after it was saved is marked', async () => {
+    await addLink(U('VANISH1', 'gone.soon'));
+    await wait(1200); // its picture fails, so the card is read again: first miss
+    const card = btn(/@gone\.soon/).first();
+    check('one miss is not enough', !/原貼文已刪除/.test((await card.getAttribute('aria-label')) || ''));
+    await page.evaluate(() => { const now = Date.now; Date.now = () => now() + 11 * 60 * 1000; });
+    await card.click();
+    check('second miss, 11 minutes later, marks it', !!(await shows(/原貼文已刪除或不公開/)));
+    check('no download offered', !(await has('下載到相簿')));
+    await btn('返回').last().click(); await wait(400);
+  });
+
   await step('settings groups, about, originals', async () => {
     await btn('設定').first().click(); await wait(700);
     for (const g of ['整理', '外觀', '備份與保存', '帳號與更新']) check(`group ${g}`, (await page.getByRole('heading', { name: g, exact: true }).count()) === 1);

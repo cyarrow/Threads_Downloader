@@ -3,8 +3,8 @@
 // FAIL simulate a logged-out session and a network error; FLAKY fails with a
 // network error the first time and loads on retry; GONE is a page with no post
 // data (a deleted post — or, several in a row, a Threads redesign; see fetchHealth.js).
-// LIMIT is 「too many requests」; VANISH loads once and is gone after that (a post
-// deleted after it was saved); CARMANY has 12 items.
+// LIMIT is 「too many requests」; CARMANY has 12 items; VANISH loads once, with a
+// picture that doesn't open, and is gone after that (deleted after it was saved).
 import { useCallback, useRef, useState } from 'react';
 import { parseThreadsUrl } from '../threads';
 import { FetchError } from './fetchError';
@@ -25,6 +25,7 @@ const img = {
 const still = (image, ratio, type = 'image') => ({ type, url: image, poster: image, ratio });
 
 export const SAMPLES = {
+  VANISH: { caption: '這篇之後會被作者刪掉', media: [{ type: 'image', url: 'data:image/png;base64,AAAA', poster: 'data:image/png;base64,AAAA', ratio: 1 }] },
   // More items than fit the picker: it must scroll and keep its button.
   CARMANY: {
     caption: '十二張一次看完',

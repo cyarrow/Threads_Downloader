@@ -24,6 +24,15 @@ fail() {
   grep -E "ReactNative|AndroidRuntime|ActivityManager|ANR|DEBUG|threadsdownloader" "$OUT/logcat.txt" | tail -80 | cut -c1-240
   exit 1
 }
+# A busy emulator reports its own launcher as not responding, in a dialog over our app.
+close_dialog() {
+  local b
+  b=$(grep -o 'text="Close app"[^>]*bounds="[^"]*"' "$OUT/ui.xml" | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | tr -c '0-9\n' ' ')
+  echo "  closing a system dialog about another app"
+  # shellcheck disable=SC2086
+  set -- $b
+  [ $# -eq 4 ] && adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+}
 # Waits up to $2 seconds for the text $1 to be on screen; the app must stay alive.
 wait_for() {
   local end=$(( SECONDS + $2 )) seen=
@@ -34,6 +43,11 @@ wait_for() {
     else continue; fi
     adb exec-out uiautomator dump /dev/tty 2>/dev/null > "$OUT/ui.xml"
     grep -q 'error-screen\|畫面出了問題\|打不開收藏' "$OUT/ui.xml" && fail "the app shows its error screen"
+    if grep -q "isn't responding\|isn&apos;t responding\|keeps stopping" "$OUT/ui.xml"; then
+      grep -q 'text="Threads 收藏 [^"]*\(responding\|stopping\)' "$OUT/ui.xml" && fail "Android says the app is not responding"
+      close_dialog
+      continue
+    fi
     grep -q "$1" "$OUT/ui.xml" && { echo "  \"$1\" is on screen"; return 0; }
   done
   fail "\"$1\" never appeared"
@@ -41,8 +55,6 @@ wait_for() {
 
 adb shell getprop ro.product.cpu.abilist
 LIMIT=180 adb install -r "$APK" || fail "the APK does not install"
-# A busy emulator reports its own launcher as not responding, over our app.
-adb shell settings put global hide_error_dialogs 1
 adb logcat -c
 
 echo "First launch"

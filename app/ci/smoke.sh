@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts the release APK on a running emulator the way a user would and fails if it
+# Starts the release build on a running emulator the way a user would and fails if it
 # doesn't come up: a crash at launch (build 48) passes every other test, since the
 # browser tests run the web build.
 #   app/ci/smoke.sh path/to/app.apk [output dir]
@@ -26,10 +26,12 @@ fail() {
 }
 # Waits up to $2 seconds for the text $1 to be on screen; the app must stay alive.
 wait_for() {
-  local end=$(( SECONDS + $2 ))
+  local end=$(( SECONDS + $2 )) seen=
   while [ "$SECONDS" -lt "$end" ]; do
     sleep 3
-    adb shell pidof "$PKG" > /dev/null || fail "the app is not running (waiting for $1)"
+    if adb shell pidof "$PKG" > /dev/null; then seen=1
+    elif [ -n "$seen" ]; then fail "the app closed (waiting for $1)"
+    else continue; fi
     adb exec-out uiautomator dump /dev/tty 2>/dev/null > "$OUT/ui.xml"
     grep -q 'error-screen\|畫面出了問題\|打不開收藏' "$OUT/ui.xml" && fail "the app shows its error screen"
     grep -q "$1" "$OUT/ui.xml" && { echo "  \"$1\" is on screen"; return 0; }
@@ -39,6 +41,8 @@ wait_for() {
 
 adb shell getprop ro.product.cpu.abilist
 LIMIT=180 adb install -r "$APK" || fail "the APK does not install"
+# A busy emulator reports its own launcher as not responding, over our app.
+adb shell settings put global hide_error_dialogs 1
 adb logcat -c
 
 echo "First launch"

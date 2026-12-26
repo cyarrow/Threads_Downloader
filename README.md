@@ -65,7 +65,7 @@ src/threads.js 找出對應貼文 → 作者、內文、每個項目的最高畫
 | `app/src/useAppUpdate.js`、`apkInstaller.js`、`updates.js` | App 內更新 |
 | `app/*.web.js`（各處） | 瀏覽器測試用的替身（假的讀取、記憶體資料庫等） |
 | `app/test/`、`app/e2e/` | 單元測試、瀏覽器端到端測試（見 `app/e2e/README.md`） |
-| `app/ci/smoke.sh` | 發佈前在模擬器上打開 APK 的檢查 |
+| `app/ci/smoke.sh` | 發佈前在模擬器上打開 App 的檢查（用同一份程式編的 x86_64 版） |
 | `app/assets/source/build-icons.cjs` | 產生 App 圖示 |
 | `design-system/threads-collection/` | 設計規範（MASTER.md）與各頁面規格 |
 | `.github/workflows/android.yml` | 自動測試、建置 APK、發佈 Release |

@@ -97,8 +97,26 @@ jobs:
           name: ${{ steps.apk.outputs.name }}
           path: app/${{ steps.apk.outputs.name }}
 
-  # The real APK, started on an emulator (app/ci/smoke.sh). The Android 11 image
-  # runs the phone's arm64 code on the x86 machine.
+      # The same app for the emulator's processor. React Native can't start from
+      # arm64 code on an x86 emulator: it looks for its libraries under x86_64.
+      - name: Build the emulator's copy
+        working-directory: app/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+          mv app/build/outputs/apk/release/app-release.apk ../emulator-x86_64.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emulator-x86_64
+          path: app/emulator-x86_64.apk
+          retention-days: 3
+
+  # Starts the app on an emulator (app/ci/smoke.sh): the release build, from the
+  # same source as the phone's APK.
   smoke:
     needs: apk
     runs-on: ubuntu-latest
@@ -108,7 +126,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ needs.apk.outputs.name }}
+          name: emulator-x86_64
 
       - name: Allow hardware acceleration
         run: |
@@ -126,7 +144,7 @@ jobs:
           profile: pixel_4
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash app/ci/smoke.sh "${{ needs.apk.outputs.name }}" smoke-out
+          script: bash app/ci/smoke.sh emulator-x86_64.apk smoke-out
 
       - name: Upload screen and log
         if: always()

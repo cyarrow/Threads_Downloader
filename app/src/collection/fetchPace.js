@@ -1,7 +1,7 @@
 // How fast the reader opens Threads pages. A post the user is waiting for is read
 // at once. Everything else (全部重試, posts of an imported backup, refreshes at
-// launch) keeps a pause between pages, so a long queue doesn't look like a script,
-// and stops for a while when Threads answers 「too many requests」.
+// launch) keeps a pause between pages, so a long queue doesn't hammer Threads, and
+// stops for a while when Threads answers 「too many requests」.
 // Pure: Node-testable.
 import { PRIORITY } from './fetchQueue.js';
 

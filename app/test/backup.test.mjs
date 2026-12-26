@@ -26,7 +26,7 @@ test('parseBackup round-trips and rejects other files with a readable message', 
   const text = JSON.stringify(makeBackup(posts, tags));
   assert.equal(parseBackup(text).posts.length, 1);
   assert.throws(() => parseBackup('nope'), /不是收藏備份檔/);
-  assert.throws(() => parseBackup('{"app":"other"}'), /不是 Threads 下載/);
+  assert.throws(() => parseBackup('{"app":"other"}'), /不是 Threads 收藏/);
   assert.throws(() => parseBackup(JSON.stringify({ ...makeBackup([], []), version: 99 })), /較新的版本/);
 });
 

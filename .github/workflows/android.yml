@@ -1,8 +1,9 @@
 name: Android APK
 
-# Every push builds and tests the APK (downloadable as a workflow artifact).
-# Pushes to main also publish it as a GitHub Release tagged build-<run number>,
-# which the app checks to offer updates.
+# Every push builds the APK (downloadable as a workflow artifact), starts it on an
+# emulator and runs the browser tests. Pushes to main also publish it as a GitHub
+# Release tagged build-<run number>, which the app checks to offer updates, but
+# only once all of those have passed.
 on:
   push:
     paths: ['app/**', '.github/workflows/android.yml']
@@ -10,8 +11,9 @@ on:
     paths: ['app/**', '.github/workflows/android.yml']
   workflow_dispatch:
 
+# Only the release job may write to the repository.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: android-${{ github.ref }}
@@ -21,6 +23,9 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      name: ${{ steps.apk.outputs.name }}
+      version: ${{ steps.apk.outputs.version }}
     defaults:
       run:
         working-directory: app
@@ -75,7 +80,8 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+        # 64-bit only: phones that run just 32-bit apps are from before 2017.
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
 
       - name: Name APK
         id: apk
@@ -91,25 +97,50 @@ jobs:
           name: ${{ steps.apk.outputs.name }}
           path: app/${{ steps.apk.outputs.name }}
 
-      - name: Publish release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
+  # The real APK, started on an emulator (app/ci/smoke.sh). The Android 11 image
+  # runs the phone's arm64 code on the x86 machine.
+  smoke:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.apk.outputs.name }}
+
+      - name: Allow hardware acceleration
         run: |
-          git log -1 --pretty=%B > "$RUNNER_TEMP/notes.md"
-          gh release create "build-$BUILD_NUMBER" "${{ steps.apk.outputs.name }}" \
-            --target "$GITHUB_SHA" \
-            --title "Threads 下載 ${{ steps.apk.outputs.version }} (build $BUILD_NUMBER)" \
-            --notes-file "$RUNNER_TEMP/notes.md" \
-            --latest
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Start the app on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash app/ci/smoke.sh "${{ needs.apk.outputs.name }}" smoke-out
+
+      - name: Upload screen and log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-${{ github.run_number }}
+          path: smoke-out
+          if-no-files-found: ignore
+          retention-days: 14
 
   # Browser end-to-end tests: the web export (with its *.web.js stand-ins) driven
-  # in Chromium. Runs next to the APK job and never holds up the build or release.
+  # in Chromium. Runs next to the APK job; a release waits for it.
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    permissions:
-      contents: read
     defaults:
       run:
         working-directory: app
@@ -142,3 +173,30 @@ jobs:
             app/e2e/.out/logs
           if-no-files-found: ignore
           retention-days: 14
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [apk, smoke, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.apk.outputs.name }}
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git log -1 --pretty=%B > "$RUNNER_TEMP/notes.md"
+          gh release create "build-$BUILD_NUMBER" "${{ needs.apk.outputs.name }}" \
+            --target "$GITHUB_SHA" \
+            --title "Threads 收藏 ${{ needs.apk.outputs.version }} (build $BUILD_NUMBER)" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --latest

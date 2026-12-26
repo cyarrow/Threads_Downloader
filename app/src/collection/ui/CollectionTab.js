@@ -4,10 +4,29 @@ import { UpdateBanner } from './AppSheets';
 import { AuthorBar } from './AuthorPage';
 import { BackupNote } from './BackupNote';
 import { CardWall } from './CardWall';
-import { FetchHealth } from './FetchHealth';
+import { FetchHealth, useFetchHealth } from './FetchHealth';
 import { Pane } from './Pane';
 import { RediscoverCard } from './Phase2';
 import { TagBrowser, TagPageBar } from './TagBrowser';
+
+// The one notice above the wall: the most pressing thing first, the next one once
+// it is dealt with or closed. Stacked, they pushed the collection off the screen.
+// 整理未分類 comes last; 所有標籤 always has it too.
+function WallNotice({ w, c, update, on }) {
+  const health = useFetchHealth(c.posts);
+  if (health) return <FetchHealth health={health} onRetryAll={c.retryAllFailed} onLogin={on.login} />;
+  if (update.update) return <UpdateBanner u={update} />;
+  if (c.autoBackup?.wallNote) return <BackupNote onSetup={on.settings} />;
+  if (w.rediscover) return <RediscoverCard pick={w.rediscover} onOpen={on.open} onShuffle={on.shuffle} onDismiss={w.hideRediscover} />;
+  if (w.untagged > 0 && !w.filter.length) {
+    return (
+      <View style={styles.triageEntry}>
+        <SecondaryButton title={`整理未分類（${w.untagged} 篇）`} iconName="albums-outline" onPress={on.triage} />
+      </View>
+    );
+  }
+  return null;
+}
 
 // The 收藏 tab: the wall with its banners, 所有標籤 and a 大標籤's page, and the
 // 作者頁. Pages open over the wall, which stays mounted underneath so its scroll
@@ -45,17 +64,7 @@ export function CollectionTab({ w, sel, c, index, update, on }) {
           onRefresh={w.pullRefresh}
           refreshing={w.refreshing}
           banner={
-            <View style={styles.banners}>
-              <FetchHealth posts={c.posts} onRetryAll={c.retryAllFailed} onLogin={on.login} />
-              <BackupNote onSetup={on.settings} />
-              <UpdateBanner u={update} />
-              <RediscoverCard pick={w.rediscover} onOpen={on.open} onShuffle={on.shuffle} onDismiss={w.hideRediscover} />
-              {w.untagged > 0 && !w.filter.length && (
-                <View style={styles.triageEntry}>
-                  <SecondaryButton title={`整理未分類（${w.untagged} 篇）`} iconName="albums-outline" onPress={on.triage} />
-                </View>
-              )}
-            </View>
+            <WallNotice w={w} c={c} update={update} on={on} />
           }
         />
       </Pane>
@@ -123,6 +132,5 @@ export function CollectionTab({ w, sel, c, index, update, on }) {
 }
 
 const styles = StyleSheet.create({
-  banners: { gap: 12 },
   triageEntry: { flexDirection: 'row' },
 });

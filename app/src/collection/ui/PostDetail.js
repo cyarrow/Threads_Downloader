@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { useEventListener } from 'expo';
@@ -6,6 +6,7 @@ import { VideoView, useVideoPlayer } from 'expo-video';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { imageSource } from '../media';
+import { canDownload, withOriginals } from '../originalsModel';
 import { playbackFocus, playingAfterPageChange } from '../playback';
 import { tagHue, tagLabel } from '../tagModel';
 import { TOUCH, icon, space, useCollectionTheme } from '../tokens';
@@ -189,6 +190,8 @@ export function PostDetail({ post, index, onBack, onAction, onStale, onAuthor })
   const staleOnce = useRef(false);
   const tags = post.tagIds.map((id) => index.byId[id]).filter(Boolean);
   const deleted = post.status === 'sourceDeleted';
+  const downloadable = canDownload(post);
+  const media = useMemo(() => withOriginals(post), [post]);
   const act = (kind) => () => onAction(kind, post);
   const cover = imageSource(post.cover);
   const reportStale = () => {
@@ -224,7 +227,7 @@ export function PostDetail({ post, index, onBack, onAction, onStale, onAuthor })
 
       <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
         {post.media.length > 0 ? (
-          <MediaPager media={post.media} width={mediaWidth} placeholder={cover} onStale={reportStale} savedAt={post.savedAt} />
+          <MediaPager media={media} width={mediaWidth} placeholder={cover} onStale={reportStale} savedAt={post.savedAt} />
         ) : (
           cover &&
           (t.printFrame ? (
@@ -245,7 +248,7 @@ export function PostDetail({ post, index, onBack, onAction, onStale, onAuthor })
           {deleted && (
             <View style={[styles.notice, { borderColor: t.border }]}>
               <Ionicons name="cloud-offline-outline" size={icon.md} color={t.mutedForeground} />
-              <Text style={[t.font.meta, { color: t.mutedForeground, flex: 1 }]}>原貼文已刪除，只剩收藏時存下的內容，無法下載原檔。</Text>
+              <Text style={[t.font.meta, { color: t.mutedForeground, flex: 1 }]}>{downloadable ? '原貼文已刪除或不公開。原檔有保存在手機裡，還是可以看和下載。' : '原貼文已刪除或不公開，只剩收藏時存下的內容，無法下載原檔。'}</Text>
             </View>
           )}
 
@@ -303,9 +306,9 @@ export function PostDetail({ post, index, onBack, onAction, onStale, onAuthor })
       </ScrollView>
 
       <View style={[styles.actions, { borderTopColor: t.border, backgroundColor: t.background, paddingBottom: insets.bottom + space.md }]}>
-        {!deleted && !post.downloaded && <PrimaryButton title="下載到相簿" iconName="download-outline" onPress={act('download')} />}
+        {downloadable && !post.downloaded && <PrimaryButton title="下載到相簿" iconName="download-outline" onPress={act('download')} />}
         <View style={styles.secondaryRow}>
-          {!deleted && post.downloaded && <SecondaryButton title="再次下載" iconName="download-outline" onPress={act('download')} />}
+          {downloadable && post.downloaded && <SecondaryButton title="再次下載" iconName="download-outline" onPress={act('download')} />}
           <SecondaryButton
             title={post.featured ? '取消精選' : '設為精選'}
             iconName={post.featured ? 'star' : 'star-outline'}

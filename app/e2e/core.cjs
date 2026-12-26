@@ -105,6 +105,9 @@ run(__filename, async ({ base, newPage, check, step, scheme, out }) => {
   });
   await step('phase2: triage', async () => {
     // Tabs build: 整理未分類 opens the 翻翻 deck in its 未分類 mode (略過 = 跳過).
+    // The wall shows one notice at a time: close the failure strip first.
+    const later = page.getByRole('button', { name: '先不要提醒' });
+    if (await later.count()) { await later.click(); await wait(300); }
     await page.getByText(/整理未分類/).first().click(); await wait(700);
     check('triage opens', (await page.getByRole('tab', { name: '翻翻' }).getAttribute('aria-selected')) === 'true' && await text(/右滑加上「|沒有建議的標籤/) && await text(/剩 \d+ 張/));
     await shot('p2-triage');

@@ -356,7 +356,7 @@ function DeckScreenImpl({ posts, index, filter, onFilter, onOpen, onAuthor, onPi
   };
 
   const likeLabel = triage ? (suggestion ? `＋ ${suggestion.tag.name}` : '加標籤') : '精選';
-  const likeIcon = triage ? null : 'heart';
+  const likeIcon = triage ? null : 'star';
   const nopeLabel = triage ? '跳過' : '下一張';
   const empty = !post;
 
@@ -444,7 +444,7 @@ function DeckScreenImpl({ posts, index, filter, onFilter, onOpen, onAuthor, onPi
             disabled={empty}
           />
         ) : (
-          <DeckButton big iconName={triage ? 'pricetags-outline' : 'heart'} label={triage ? '自選標籤' : '精選'} a11yLabel={triage ? '自選標籤' : '設為精選'} onPress={() => press('right')} disabled={empty} />
+          <DeckButton big iconName={triage ? 'pricetags-outline' : 'star'} label={triage ? '自選標籤' : '精選'} a11yLabel={triage ? '自選標籤' : '設為精選'} onPress={() => press('right')} disabled={empty} />
         )}
         <DeckButton iconName="pricetag-outline" label="加標籤" onPress={() => press('up')} disabled={empty} />
       </View>

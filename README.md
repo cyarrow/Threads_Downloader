@@ -6,7 +6,7 @@ For user to download any media from THREADS. Co-Work with CLAUDE.
 ## 使用方式
 
 **收藏**
-1. 在 Threads 貼文點「分享」→ 選「Threads 下載」，或在 App 右上角按 ＋ 貼上連結。
+1. 在 Threads 貼文點「分享」→ 選「Threads 收藏」，或在 App 右上角按 ＋ 貼上連結。
 2. 跳出儲存面板：點一下建議的標籤就完成（快速面板），或展開選更多標籤、加一句筆記。
 3. 貼文會在背景讀好；從 Threads 分享的，讀完（最多等 5 秒）會自動回到 Threads。
 

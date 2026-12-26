@@ -55,7 +55,7 @@ export function BackupSettings() {
   else status = `上次備份：${formatBackupTime(b.lastAt, b.now)} · ${b.folderLabel}`;
 
   return (
-    <View style={[styles.block, { borderColor: t.border }]}>
+    <View style={styles.block}>
       <View style={styles.head}>
         <Ionicons name={on ? 'cloud-done-outline' : 'cloud-upload-outline'} size={icon.lg} color={t.foreground} />
         <Text style={[t.font.body, { color: t.foreground, flex: 1 }]} accessibilityRole="header">
@@ -115,11 +115,7 @@ const ICON_COLUMN = icon.lg + space.lg; // lines up with the settings rows' labe
 
 const styles = StyleSheet.create({
   block: {
-    borderTopWidth: StyleSheet.hairlineWidth * 2,
-    borderBottomWidth: StyleSheet.hairlineWidth * 2,
     paddingHorizontal: space.sm,
-    paddingTop: space.sm,
-    marginVertical: space.xs,
   },
   head: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: space.lg },
   body: { paddingLeft: ICON_COLUMN, gap: space.xs },

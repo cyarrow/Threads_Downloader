@@ -23,6 +23,7 @@ import { TOUCH, elevation, icon, radius, space, useCollectionTheme } from '../to
 import { IconButton, PrimaryButton, SecondaryButton, Sheet, useKeyboardOverlap } from './base';
 import { QuickSaveSettingRow } from './QuickSave';
 import { BackupSettings } from './BackupSettings';
+import { OriginalsSettingRow } from './OriginalsSetting';
 import { ThemeSettingRow } from './theme/ThemeSetting';
 
 const LOGIN_URL = 'https://www.threads.com/login';
@@ -304,13 +305,16 @@ export function UpdateBanner({ u }) {
   );
 }
 
-function SettingsRow({ iconName, label, value, onPress }) {
+// `expanded` (true / false): the row opens more rows below it.
+function SettingsRow({ iconName, label, value, onPress, expanded }) {
   const t = useCollectionTheme();
   return (
     <Pressable
       onPress={onPress}
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : 'text'}
+      accessibilityState={expanded === undefined ? undefined : { expanded }}
+      aria-expanded={expanded}
       style={({ pressed }) => [styles.settingsRow, { borderRadius: t.radius.sm }, pressed && onPress && { backgroundColor: t.muted }]}
     >
       <Ionicons name={iconName} size={icon.lg} color={t.foreground} />
@@ -318,30 +322,87 @@ function SettingsRow({ iconName, label, value, onPress }) {
       {!!value && (
         <Text style={[t.font.meta, { color: t.mutedForeground, flexShrink: 1, maxWidth: '60%', textAlign: 'right' }]}>{value}</Text>
       )}
-      {onPress && <Ionicons name="chevron-forward" size={icon.sm} color={t.mutedForeground} />}
+      {onPress && <Ionicons name={expanded === undefined ? 'chevron-forward' : expanded ? 'chevron-up' : 'chevron-down'} size={icon.sm} color={t.mutedForeground} />}
     </Pressable>
   );
 }
 
-export function SettingsSheet({ visible, onClose, onLogin, onTags, onRules, rulesCount = 0, onExport, onImport, onCheckUpdate, updateStatus, version, stats, readSpeed, quickSave, onQuickSave }) {
+// 登出 Threads: what goes and what stays, then one more tap.
+export function LogoutSheet({ visible, onClose, onConfirm }) {
+  const t = useCollectionTheme();
+  if (!visible) return null;
+  return (
+    <Sheet visible onClose={onClose} title="登出 Threads？">
+      <View style={styles.form}>
+        <Text style={[t.font.body, { color: t.foreground }]}>
+          收藏、標籤和筆記都會留在手機裡。登出後就不能讀取新貼文，直到再次登入。要換帳號的話，登出後再按「登入 Threads」。
+        </Text>
+        <PrimaryButton title="登出" iconName="log-out-outline" onPress={onConfirm} />
+        <View style={styles.row}>
+          <SecondaryButton title="取消" onPress={onClose} />
+        </View>
+      </View>
+    </Sheet>
+  );
+}
+
+function SettingsGroup({ title, first, children }) {
+  const t = useCollectionTheme();
+  return (
+    <View style={[!first && styles.group, !first && { borderTopColor: t.border }]}>
+      <Text style={[t.font.kicker, styles.groupTitle, { color: t.mutedForeground }]} accessibilityRole="header">
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
+// 設定, in four groups. Facts nobody changes (counts, reading speed, fonts) and the
+// error log are folded into 「關於這個 App」, whose closed row shows the version.
+export function SettingsSheet({
+  visible, onClose, onLogin, onLogout, onTags, onRules, rulesCount = 0, onExport, onImport, onCheckUpdate, updateStatus,
+  version, stats, readSpeed, quickSave, onQuickSave, onErrorLog,
+}) {
+  const [about, setAbout] = useState(false);
   return (
     <Sheet visible={visible} onClose={onClose} title="設定">
       <ScrollView style={styles.pickerScroll} contentContainerStyle={styles.settings}>
-        <SettingsRow iconName="pricetags-outline" label="標籤管理" onPress={onTags} />
-        {onRules && (
+        <SettingsGroup title="整理" first>
+          <SettingsRow iconName="pricetags-outline" label="標籤管理" onPress={onTags} />
           <SettingsRow iconName="color-wand-outline" label="自動標籤規則" value={rulesCount ? `${rulesCount} 條` : '未設定'} onPress={onRules} />
-        )}
-        <ThemeSettingRow />
-        <QuickSaveSettingRow value={quickSave} onChange={onQuickSave} />
-        <BackupSettings />
-        <SettingsRow iconName="share-outline" label="匯出備份" value="換手機時用" onPress={onExport} />
-        <SettingsRow iconName="download-outline" label="匯入備份" onPress={onImport} />
-        <SettingsRow iconName="person-circle-outline" label="登入或切換 Threads 帳號" onPress={onLogin} />
-        <SettingsRow iconName="cloud-download-outline" label="檢查更新" value={updateStatus} onPress={onCheckUpdate} />
-        <SettingsRow iconName="albums-outline" label="收藏" value={stats} />
-        {!!readSpeed && <SettingsRow iconName="speedometer-outline" label="讀取一篇" value={readSpeed} />}
-        <SettingsRow iconName="information-circle-outline" label="版本" value={version} />
-        <SettingsRow iconName="text-outline" label="字型" value="霞鶩文楷 TC、IBM Plex Mono · SIL OFL 1.1" />
+          <QuickSaveSettingRow value={quickSave} onChange={onQuickSave} />
+        </SettingsGroup>
+        <SettingsGroup title="外觀">
+          <ThemeSettingRow />
+        </SettingsGroup>
+        <SettingsGroup title="備份與保存">
+          <BackupSettings />
+          <SettingsRow iconName="share-outline" label="匯出備份" value="換手機時用" onPress={onExport} />
+          <SettingsRow iconName="download-outline" label="匯入備份" onPress={onImport} />
+          <OriginalsSettingRow />
+        </SettingsGroup>
+        <SettingsGroup title="帳號與更新">
+          <SettingsRow iconName="log-in-outline" label="登入 Threads" onPress={onLogin} />
+          <SettingsRow iconName="log-out-outline" label="登出 Threads" value="換帳號時先登出" onPress={onLogout} />
+          <SettingsRow iconName="cloud-download-outline" label="檢查更新" value={updateStatus} onPress={onCheckUpdate} />
+          <SettingsRow
+            iconName="information-circle-outline"
+            label="關於這個 App"
+            value={about ? null : version}
+            expanded={about}
+            onPress={() => setAbout(!about)}
+          />
+          {about && (
+            <>
+              <SettingsRow iconName="pricetag-outline" label="版本" value={version} />
+              <SettingsRow iconName="albums-outline" label="收藏" value={stats} />
+              {!!readSpeed && <SettingsRow iconName="speedometer-outline" label="讀取一篇" value={readSpeed} />}
+              <SettingsRow iconName="text-outline" label="字型" value="霞鶩文楷 TC、IBM Plex Mono · SIL OFL 1.1" />
+              <SettingsRow iconName="bug-outline" label="匯出錯誤紀錄" value="回報問題時用" onPress={onErrorLog} />
+            </>
+          )}
+        </SettingsGroup>
       </ScrollView>
     </Sheet>
   );
@@ -395,5 +456,7 @@ const styles = StyleSheet.create({
   progressTrack: { height: 4, borderRadius: 2, overflow: 'hidden', marginRight: space.md, marginBottom: space.md },
   progressFill: { height: 4, borderRadius: 2 },
   settings: { paddingBottom: space.md },
+  group: { borderTopWidth: StyleSheet.hairlineWidth * 2, marginTop: space.md, paddingTop: space.md },
+  groupTitle: { paddingHorizontal: space.sm, paddingBottom: space.xs },
   settingsRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingHorizontal: space.sm, },
 });

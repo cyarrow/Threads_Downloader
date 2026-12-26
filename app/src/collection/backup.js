@@ -85,7 +85,7 @@ export function parseBackup(text) {
     throw new Error('這不是收藏備份檔（無法讀取內容）');
   }
   if (!data || data.app !== BACKUP_APP || !Array.isArray(data.posts) || !Array.isArray(data.tags)) {
-    throw new Error('這不是 Threads 下載的收藏備份檔');
+    throw new Error('這不是 Threads 收藏的備份檔');
   }
   // Entries that aren't what the format says (a damaged or hand-edited file) are
   // dropped here, so one bad entry doesn't stop the rest from importing.

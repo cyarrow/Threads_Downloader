@@ -5,6 +5,8 @@
 // (自動標籤規則, pointing at the file's tag ids). Version 1 files still import.
 import { normalizeNote } from './noteModel.js';
 import { RULE_KINDS, normalizeRuleValue } from './tagRules.js';
+import { TAG_HUES } from './palette.js';
+import { misplacedTags } from './tagModel.js';
 import { parseThreadsUrl } from '../threads.js';
 
 export const BACKUP_APP = 'threads-downloader';
@@ -85,8 +87,24 @@ export function parseBackup(text) {
   if (!data || data.app !== BACKUP_APP || !Array.isArray(data.posts) || !Array.isArray(data.tags)) {
     throw new Error('這不是 Threads 下載的收藏備份檔');
   }
+  // Entries that aren't what the format says (a damaged or hand-edited file) are
+  // dropped here, so one bad entry doesn't stop the rest from importing.
+  const tags = data.tags.filter((t) => t && typeof t.id === 'string' && typeof t.name === 'string' && t.name.trim());
+  const moved = Object.fromEntries(misplacedTags(tags).map((m) => [m.id, m]));
+  data = {
+    ...data,
+    tags: tags.map((t) => ({ ...t, ...moved[t.id], color: TAG_HUES.includes((moved[t.id] || t).color) ? (moved[t.id] || t).color : 'slate' })),
+    posts: data.posts.filter((p) => p && typeof p === 'object'),
+  };
   if (data.version > BACKUP_VERSION) throw new Error('備份檔來自較新的版本，請先更新 App');
   return data;
+}
+
+// When the backup's posts were last known good: its date, but never in the future
+// (a wrong clock, or an edited file) and never missing.
+export function backupReadAt(backup, now = Date.now()) {
+  const at = num(backup?.exportedAt);
+  return at > 0 ? Math.min(at, now) : now;
 }
 
 // Works out what an import adds. Tags match existing ones by name under the same
@@ -110,7 +128,7 @@ export function planImport(backup, existing, newId) {
       idMap[t.id] = byKey.get(key);
       continue;
     }
-    const tag = { id: newId('t'), name: t.name, parentId, color: t.color, createdAt: t.createdAt || Date.now() };
+    const tag = { id: newId('t'), name: t.name, parentId, color: t.color, createdAt: num(t.createdAt) || Date.now() };
     byKey.set(key, tag.id);
     idMap[t.id] = tag.id;
     tagsToCreate.push(tag);
@@ -147,10 +165,10 @@ export function planImport(backup, existing, newId) {
       status: 'ready',
       featured: !!p.featured,
       downloaded: !!p.downloaded,
-      savedAt: p.savedAt || Date.now(),
+      savedAt: num(p.savedAt) || Date.now(),
       fetchedAt: null, // refresh in the background to bring the cover back
       note: normalizeNote(p.note),
-      tagIds: (p.tagIds || []).map((id) => idMap[id]).filter(Boolean),
+      tagIds: (Array.isArray(p.tagIds) ? p.tagIds : []).map((id) => idMap[id]).filter(Boolean),
     });
   }
 
@@ -162,7 +180,7 @@ export function planImport(backup, existing, newId) {
     const rule = { kind: r.kind, value: normalizeRuleValue(r.kind, r.value), tagId: idMap[r.tagId] };
     if (!rule.value || !rule.tagId || ruleKeys.has(key(rule))) continue;
     ruleKeys.add(key(rule));
-    rulesToCreate.push({ id: newId('r'), ...rule, createdAt: r.createdAt || Date.now() });
+    rulesToCreate.push({ id: newId('r'), ...rule, createdAt: num(r.createdAt) || Date.now() });
   }
   return { tagsToCreate, postsToInsert, skipped, notesToFill, rulesToCreate };
 }

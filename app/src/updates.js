@@ -20,17 +20,21 @@ export function parseRelease(rel) {
   };
 }
 
-// Resolves to the newer release, or null when up to date or the check fails;
-// an update check must never get in the way of downloading.
+// How long a successful check counts when the app comes back to the foreground.
+export const RECHECK_MS = 60 * 60 * 1000;
+
+// Resolves to { status: 'newer' | 'latest' | 'failed', release }. Never throws: an
+// update check must not get in the way of anything. A failed check says so, since
+// 「已是最新版本」 without having asked would hide real updates.
 export async function checkForUpdate(repo, currentBuild, fetchImpl = fetch) {
   try {
     const res = await fetchImpl(`https://api.github.com/repos/${repo}/releases/latest`, {
       headers: { Accept: 'application/vnd.github+json' },
     });
-    if (!res.ok) return null;
+    if (!res.ok) return { status: 'failed', release: null };
     const release = parseRelease(await res.json());
-    return release && release.build > currentBuild ? release : null;
+    return release && release.build > currentBuild ? { status: 'newer', release } : { status: 'latest', release: null };
   } catch {
-    return null;
+    return { status: 'failed', release: null };
   }
 }

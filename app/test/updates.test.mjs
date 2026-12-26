@@ -35,12 +35,15 @@ test('parseRelease ignores drafts, prereleases, other tags, and releases without
 });
 
 test('checkForUpdate only reports strictly newer builds', async () => {
-  assert.equal((await checkForUpdate('o/r', 41, fakeFetch(200, release))).build, 42);
-  assert.equal(await checkForUpdate('o/r', 42, fakeFetch(200, release)), null);
-  assert.equal(await checkForUpdate('o/r', 50, fakeFetch(200, release)), null);
+  const newer = await checkForUpdate('o/r', 41, fakeFetch(200, release));
+  assert.equal(newer.status, 'newer');
+  assert.equal(newer.release.build, 42);
+  assert.deepEqual(await checkForUpdate('o/r', 42, fakeFetch(200, release)), { status: 'latest', release: null });
+  assert.deepEqual(await checkForUpdate('o/r', 50, fakeFetch(200, release)), { status: 'latest', release: null });
 });
 
-test('checkForUpdate swallows HTTP and network failures', async () => {
-  assert.equal(await checkForUpdate('o/r', 1, fakeFetch(404, {})), null);
-  assert.equal(await checkForUpdate('o/r', 1, async () => { throw new Error('offline'); }), null);
+test('a failed check says it failed, not that the app is up to date', async () => {
+  const failed = { status: 'failed', release: null };
+  assert.deepEqual(await checkForUpdate('o/r', 1, fakeFetch(404, {})), failed);
+  assert.deepEqual(await checkForUpdate('o/r', 1, async () => { throw new Error('offline'); }), failed);
 });

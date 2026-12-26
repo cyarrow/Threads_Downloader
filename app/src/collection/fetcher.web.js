@@ -3,6 +3,8 @@
 // FAIL simulate a logged-out session and a network error; FLAKY fails with a
 // network error the first time and loads on retry; GONE is a page with no post
 // data (a deleted post — or, several in a row, a Threads redesign; see fetchHealth.js).
+// LIMIT is 「too many requests」; VANISH loads once and is gone after that (a post
+// deleted after it was saved); CARMANY has 12 items.
 import { useCallback, useRef, useState } from 'react';
 import { parseThreadsUrl } from '../threads';
 import { FetchError } from './fetchError';
@@ -23,6 +25,11 @@ const img = {
 const still = (image, ratio, type = 'image') => ({ type, url: image, poster: image, ratio });
 
 export const SAMPLES = {
+  // More items than fit the picker: it must scroll and keep its button.
+  CARMANY: {
+    caption: '十二張一次看完',
+    media: Array.from({ length: 12 }, (_, i) => still([img.food, img.cafe, img.cake][i % 3], 1, i % 4 === 3 ? 'video' : 'image')),
+  },
   IMG: { caption: '河口湖早上六點的富士山，雲剛好散開。', media: [still(img.mountain, 0.75)] },
   CAR: {
     caption: '台南巷子裡的早午餐，蛋餅皮是現擀的，假日十點前去才不用排。',
@@ -53,7 +60,8 @@ export function usePostFetcher() {
       if (code.startsWith('LOGIN')) throw health.record({ type: 'loggedOut' });
       if (code.startsWith('FAIL')) throw health.record({ type: 'error', kind: 'network' });
       if (code.startsWith('FLAKY') && tries.current[code] === 1) throw health.record({ type: 'error', kind: 'network' });
-      if (code.startsWith('GONE')) throw health.record({ type: 'miss', url, structural: false });
+      if (code.startsWith('LIMIT')) throw health.record({ type: 'error', kind: 'limited' });
+      if (code.startsWith('GONE') || (code.startsWith('VANISH') && tries.current[code] > 1)) throw health.record({ type: 'miss', url, structural: false });
       health.record({ type: 'ok' });
       const key = Object.keys(SAMPLES).find((k) => code.startsWith(k)) || 'IMG';
       const author = (url.match(/@([\w.]+)\//) || [])[1] || 'someone.tw';
@@ -62,5 +70,6 @@ export function usePostFetcher() {
     [health],
   );
   const noteLogin = useCallback(() => health.noteLogin(), [health]);
-  return { fetchPost, webView: null, busy: false, noteLogin };
+  const noteLogout = useCallback(() => health.noteLogout(), [health]);
+  return { fetchPost, webView: null, busy: false, noteLogin, noteLogout };
 }

@@ -8,11 +8,15 @@
 //         cover, status: 'loading' | 'ready' | 'failed' | 'sourceDeleted',
 //         error, featured, downloaded, savedAt, fetchedAt, note, tagIds: [] }
 //         note: the user's own words (''  = none; NULL in SQLite), see noteModel.js
+//         originals: file:// copies of `media`, same order, null where missing
+//         ([] = none kept), see originalsModel.js
 // Tag:  { id, name, parentId, color, createdAt }
 // Rule: { id, kind: 'author' | 'keyword', value, tagId, createdAt } (自動標籤規則, tagRules.js)
 
-// 1: posts, tags, post_tags, meta. 2: posts.note + tag_rules.
-export const SCHEMA_VERSION = 2;
+import { mergeTagTree } from './tagModel.js';
+
+// 1: posts, tags, post_tags, meta. 2: posts.note + tag_rules. 3: posts.originals.
+export const SCHEMA_VERSION = 3;
 
 const SCHEMA = `
 PRAGMA foreign_keys = ON;
@@ -30,7 +34,8 @@ CREATE TABLE IF NOT EXISTS posts (
   downloaded INTEGER NOT NULL DEFAULT 0,
   saved_at INTEGER NOT NULL,
   fetched_at INTEGER,
-  note TEXT
+  note TEXT,
+  originals TEXT
 );
 CREATE TABLE IF NOT EXISTS tags (
   id TEXT PRIMARY KEY NOT NULL,
@@ -58,7 +63,10 @@ CREATE TABLE IF NOT EXISTS tag_rules (
 
 // Columns added after a table first shipped. CREATE TABLE IF NOT EXISTS leaves an
 // existing table as it was, so init() adds any of these that are missing.
-const ADDED_COLUMNS = [{ table: 'posts', column: 'note', type: 'TEXT' }];
+const ADDED_COLUMNS = [
+  { table: 'posts', column: 'note', type: 'TEXT' },
+  { table: 'posts', column: 'originals', type: 'TEXT' },
+];
 
 const POST_COLUMNS = {
   code: 'code',
@@ -74,12 +82,14 @@ const POST_COLUMNS = {
   savedAt: 'saved_at',
   fetchedAt: 'fetched_at',
   note: 'note',
+  originals: 'originals',
 };
 
 function toColumn(key, value) {
   if (key === 'media') return JSON.stringify(value || []);
   if (key === 'featured' || key === 'downloaded') return value ? 1 : 0;
   if (key === 'note') return value ? String(value) : null;
+  if (key === 'originals') return value?.length ? JSON.stringify(value) : null;
   return value === undefined ? null : value;
 }
 
@@ -99,6 +109,7 @@ function rowToPost(row, tagIds) {
     savedAt: row.saved_at,
     fetchedAt: row.fetched_at,
     note: row.note || '',
+    originals: JSON.parse(row.originals || '[]'),
     tagIds: tagIds || [],
   };
 }
@@ -215,7 +226,7 @@ function createRawSqlRepo(db) {
       ]),
 
     async updateTag(id, patch) {
-      const cols = { name: 'name', color: 'color' };
+      const cols = { name: 'name', color: 'color', parentId: 'parent_id' };
       const keys = Object.keys(patch).filter((k) => cols[k]);
       if (!keys.length) return;
       await db.runAsync(`UPDATE tags SET ${keys.map((k) => `${cols[k]} = ?`).join(', ')} WHERE id = ?`, [
@@ -236,7 +247,11 @@ function createRawSqlRepo(db) {
       db.withTransactionAsync(async () => {
         await db.runAsync('INSERT OR IGNORE INTO post_tags (post_id, tag_id) SELECT post_id, ? FROM post_tags WHERE tag_id = ?', [toId, fromId]);
         await db.runAsync('UPDATE OR IGNORE tag_rules SET tag_id = ? WHERE tag_id = ?', [toId, fromId]);
-        await db.runAsync('UPDATE tags SET parent_id = ? WHERE parent_id = ?', [toId, fromId]);
+        // Same rules as tagModel.mergeTagTree: 小標籤 of `fromId` stay 小標籤.
+        const to = await db.getFirstAsync('SELECT parent_id FROM tags WHERE id = ?', [toId]);
+        const home = to?.parent_id && to.parent_id !== fromId ? to.parent_id : toId;
+        if (to?.parent_id === fromId) await db.runAsync('UPDATE tags SET parent_id = NULL WHERE id = ?', [toId]);
+        await db.runAsync('UPDATE tags SET color = (SELECT color FROM tags WHERE id = ?), parent_id = ? WHERE parent_id = ?', [home, home, fromId]);
         await db.runAsync('DELETE FROM tags WHERE id = ?', [fromId]);
       }),
 
@@ -285,7 +300,7 @@ export function createMemoryRepo() {
   let tags = [];
   let rules = [];
   const meta = {};
-  const clone = (p) => ({ ...p, note: p.note || '', media: [...(p.media || [])], tagIds: [...(p.tagIds || [])] });
+  const clone = (p) => ({ ...p, note: p.note || '', originals: [...(p.originals || [])], media: [...(p.media || [])], tagIds: [...(p.tagIds || [])] });
   const sameRule = (a, b) => a.kind === b.kind && a.value === b.value && a.tagId === b.tagId;
 
   return {
@@ -316,7 +331,8 @@ export function createMemoryRepo() {
       tags.push({ ...tag, parentId: tag.parentId || null });
     },
     async updateTag(id, patch) {
-      tags = tags.map((t) => (t.id === id ? { ...t, ...(patch.name ? { name: patch.name } : {}), ...(patch.color ? { color: patch.color } : {}) } : t));
+      const known = Object.keys(patch).filter((k) => ['name', 'color', 'parentId'].includes(k));
+      tags = tags.map((t) => (t.id === id ? { ...t, ...Object.fromEntries(known.map((k) => [k, patch[k]])) } : t));
       if (patch.color) tags = tags.map((t) => (t.parentId === id ? { ...t, color: patch.color } : t));
     },
     async deleteTag(id) {
@@ -329,7 +345,7 @@ export function createMemoryRepo() {
       posts = posts.map((p) =>
         p.tagIds.includes(fromId) ? { ...p, tagIds: [...new Set(p.tagIds.filter((x) => x !== fromId).concat(toId))] } : p,
       );
-      tags = tags.filter((t) => t.id !== fromId).map((t) => (t.parentId === fromId ? { ...t, parentId: toId } : t));
+      tags = mergeTagTree(tags, fromId, toId);
       rules = rules
         .map((r) => (r.tagId === fromId && !rules.some((o) => sameRule(o, { ...r, tagId: toId })) ? { ...r, tagId: toId } : r))
         .filter((r) => r.tagId !== fromId);

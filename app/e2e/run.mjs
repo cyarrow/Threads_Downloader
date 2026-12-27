@@ -5,7 +5,7 @@
 // again fails the run.
 //
 // usage: node e2e/run.mjs [--build] [--only core,tabs] [--scheme light|dark]
-//                         [--theme editorial|film] [--jobs 3] [--web <dir>]
+//                         [--theme prints|film] [--jobs 3] [--web <dir>]
 //   --build   export the web build into e2e/.out/web first (npx expo export --platform web)
 //   --only    comma-separated suite names (file names in e2e/ without .cjs)
 //   --jobs    suites running at once (default 3, or E2E_JOBS); more than 3 got flaky
@@ -21,13 +21,14 @@ const OUT_DIR = path.join(E2E_DIR, '.out');
 
 // Longest first, so the slow ones don't end up running alone at the end.
 const SUITES = [
-  { name: 'selection-author', themes: ['editorial', 'film'] },
-  { name: 'rules-notes', themes: ['editorial', 'film'] },
+  { name: 'selection-author', themes: ['prints', 'film'] },
+  { name: 'rules-notes', themes: ['prints', 'film'] },
   { name: 'tabs' },
   { name: 'quick-save' },
   { name: 'core' },
   { name: 'auto-backup' },
   { name: 'film-theme' },
+  { name: 'prints-theme' },
   { name: 'video' },
   { name: 'fetch-health' },
   { name: 'update' },
@@ -77,7 +78,7 @@ function build(web) {
 }
 
 const secs = (ms) => `${Math.round(ms / 1000)}s`;
-const label = (job) => [job.suite, job.scheme, job.theme !== 'editorial' ? job.theme : null].filter(Boolean).join(' · ');
+const label = (job) => [job.suite, job.scheme, job.theme !== 'prints' ? job.theme : null].filter(Boolean).join(' · ');
 
 // One attempt: node <suite> <web> <shots> <scheme> <theme>, output to a log file.
 function attempt(job, web, n) {
@@ -163,9 +164,9 @@ for (const s of SUITES) {
   if (args.only && !args.only.includes(s.name)) continue;
   for (const scheme of SCHEMES) {
     if (args.scheme && scheme !== args.scheme) continue;
-    for (const theme of s.themes || ['editorial']) {
+    for (const theme of s.themes || ['prints']) {
       if (args.theme && theme !== args.theme) continue;
-      const id = [s.name, scheme, theme !== 'editorial' ? theme : null].filter(Boolean).join('-');
+      const id = [s.name, scheme, theme !== 'prints' ? theme : null].filter(Boolean).join('-');
       jobs.push({ id, suite: s.name, scheme, theme, out: path.join(OUT_DIR, 'shots', id) });
     }
   }

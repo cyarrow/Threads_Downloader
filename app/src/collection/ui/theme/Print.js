@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { formatImprint } from '../../themes';
 import { useCollectionTheme } from '../../tokens';
+import { Ribbon } from '../TagObject';
 
 // Paper edge of a print: even on three sides, a little deeper at the bottom.
 export const PRINT_EDGE = 6;
@@ -47,6 +48,34 @@ export function PrintLabel({ kind, count }) {
   );
 }
 
+// How far a print lies askew on 相片's desk, in degrees: fixed per post, so a card
+// keeps its angle while scrolling; a full-row print turns less.
+const TILTS = [-1.5, 0.9, -0.7, 1.4, 0.5, -1.1];
+export function printTilt(id, wide) {
+  let n = 0;
+  for (const ch of String(id)) n = (n * 31 + ch.charCodeAt(0)) >>> 0;
+  return TILTS[n % TILTS.length] * (wide ? 0.45 : 1);
+}
+
+// The sheet of photo paper itself: `color` (default: the print's edge), the theme's
+// shadow, and on 相片's desk its tilt and 精選's ribbon.
+export function PrintSheet({ color, tilt, ribbon, style, children }) {
+  const t = useCollectionTheme();
+  const desk = t.depth === 'desk';
+  return (
+    <View
+      style={[
+        { backgroundColor: color || t.edge, boxShadow: t.printShadow, borderRadius: t.radius.xs },
+        desk && !!tilt && { transform: [{ rotate: `${tilt}deg` }] },
+        style,
+      ]}
+    >
+      {children}
+      {desk && !!ribbon && <Ribbon large={ribbon === 'large'} />}
+    </View>
+  );
+}
+
 // A photo shown as a print in themes with `t.printFrame` (底片): paper edge,
 // a soft shadow, square corners, the savedAt date imprint bottom right and an
 // optional ▶ 影片 / N 張 label. In 雜誌 nothing is printed over a photo, so it just
@@ -56,14 +85,15 @@ export function PrintLabel({ kind, count }) {
 // under native controls). `kind`: 'video' | 'multi' | null, with `count`.
 // `note`: the user's note (one line), written by hand on the bottom edge, which
 // grows to hold it (底片 only; 雜誌 shows notes under the card instead).
-export function Print({ savedAt, kind, count, imprint = true, note, style, children }) {
+// `footer`: what is written on the edge under the photo; `tilt`, `ribbon`: PrintSheet.
+export function Print({ savedAt, kind, count, imprint = true, note, footer, tilt, ribbon, style, children }) {
   const t = useCollectionTheme();
   if (!t.printFrame) {
     return <View style={[{ borderRadius: t.radius.xs, overflow: 'hidden' }, style]}>{children}</View>;
   }
   return (
-    <View style={[styles.frame, { backgroundColor: t.edge }, style]}>
-      <View style={styles.inner}>
+    <PrintSheet tilt={tilt} ribbon={ribbon} style={[styles.frame, style]}>
+      <View style={[styles.inner, { borderRadius: t.radius.xs }]}>
         {children}
         <PrintLabel kind={kind} count={count} />
         {imprint && (
@@ -77,7 +107,8 @@ export function Print({ savedAt, kind, count, imprint = true, note, style, child
           {note}
         </Text>
       )}
-    </View>
+      {footer}
+    </PrintSheet>
   );
 }
 
@@ -85,7 +116,6 @@ const styles = StyleSheet.create({
   frame: {
     padding: PRINT_EDGE,
     paddingBottom: PRINT_EDGE_BOTTOM,
-    boxShadow: '0px 1px 2px rgba(0,0,0,0.18)',
   },
   inner: { overflow: 'hidden' },
   // Handwriting on the wide bottom edge, like a caption on an instant photo.

@@ -517,6 +517,7 @@ function Home({ listenNotices }) {
           onClose={() => setTagsOpen(false)}
           onRename={c.renameTag}
           onRecolor={c.recolorTag}
+          onIcon={c.setTagIcon}
           onMerge={c.mergeTag}
           onDelete={c.deleteTag}
         />

@@ -2,11 +2,11 @@
 // over a local HTTP server, launches Chromium, records PASS/FAIL lines and sets
 // the exit code. Each suite is `run(__filename, async (t) => { ... })`.
 //
-// usage: node e2e/<suite>.cjs [webdir] [shotdir] [light|dark] [editorial|film]
+// usage: node e2e/<suite>.cjs [webdir] [shotdir] [light|dark] [prints|film]
 //   webdir   web export to serve      (E2E_WEB,    default e2e/.out/web)
 //   shotdir  where screenshots go     (E2E_OUT,    default e2e/.out/shots/<suite>-<scheme>[-<theme>])
 //   scheme   prefers-color-scheme     (E2E_SCHEME, default light)
-//   theme    app theme to switch to   (E2E_THEME,  default editorial; used by suites that support it)
+//   theme    app theme to switch to   (E2E_THEME,  default prints; used by suites that support it)
 // E2E_CHROMIUM=<path> launches that Chromium binary instead of Playwright's own.
 // E2E_TIMEOUT=<seconds> fails the suite if it runs longer (default 600).
 'use strict';
@@ -26,6 +26,7 @@ const TYPES = {
   '.css': 'text/css',
   '.json': 'application/json',
   '.png': 'image/png',
+  '.webp': 'image/webp',
   '.ico': 'image/x-icon',
   '.svg': 'image/svg+xml',
   '.ttf': 'font/ttf',
@@ -35,8 +36,8 @@ function options(file) {
   const [webArg, outArg, schemeArg, themeArg] = process.argv.slice(2);
   const suite = path.basename(file, path.extname(file));
   const scheme = schemeArg || process.env.E2E_SCHEME || 'light';
-  const theme = themeArg || process.env.E2E_THEME || 'editorial';
-  const variant = [suite, scheme, theme !== 'editorial' ? theme : null].filter(Boolean).join('-');
+  const theme = themeArg || process.env.E2E_THEME || 'prints';
+  const variant = [suite, scheme, theme !== 'prints' ? theme : null].filter(Boolean).join('-');
   return {
     suite,
     scheme,

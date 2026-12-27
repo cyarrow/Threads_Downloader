@@ -18,6 +18,8 @@ for (const id of m.THEME_IDS) {
     out[id].schemes[s] = { colors: m.THEMES[id].colors[s], tags };
   }
 }
+for (const id of m.THEME_IDS) if (m.THEMES[id].knobs.depth === 'desk') for (const s of ['light', 'dark']) out[id].schemes[s].desk = m.DESK[s];
+for (const id of m.THEME_IDS) out[id].rule = m.THEMES[id].knobs.rule;
 console.log(JSON.stringify(out));
 """
 data = json.loads(subprocess.check_output(
@@ -75,9 +77,23 @@ for tid, theme in data.items():
         check('outline (control edge) vs card', t['outline'], t['card'], 3)
         check('switch off track (mutedForeground) vs card', t['mutedForeground'], t['card'], 3)
         check('danger icon on card', t['danger'], t['card'], 3)
-        if tid != 'editorial':
+        if theme['rule'] == 'sprocket':
             check('stamp as active-tab mark on tabBar', t['stamp'], t['tabBar'], 3)
         check('onTabBarMuted icon on tabBar', t['onTabBarMuted'], t['tabBar'], 3)
+        for h, tg in d['tags'].items():
+            check(f'foreground on the {h} tint (tag page header)', t['foreground'], tg['tint'])
+        # 相片: page text lies on a lit desk, so it must hold at its lightest and darkest
+        # point; the wall card's words are written straight on the print's edge / paper.
+        for i, s in enumerate(d.get('desk', [])):
+            for k in ('foreground', 'mutedForeground', 'accent', 'danger'):
+                check(f'{k} on the desk ({("lit", "shaded")[i]})', t[k], s)
+            check(f'outline on the desk ({("lit", "shaded")[i]})', t['outline'], s, 3)
+        if 'desk' in d:
+            for s in ('edge', 'paper'):
+                for k in ('foreground', 'mutedForeground', 'accent'):
+                    check(f'{k} on a print ({s})', t[k], t[s])
+                for h, tg in d['tags'].items():
+                    check(f'{h} tag name on a print ({s})', tg['text'], t[s])
         # 批次選取 (Selection.js) and 作者頁.
         check('selection ring (foreground) vs background', t['foreground'], t['background'], 3)
         check('selected mark: ✓ (background) on foreground fill', t['background'], t['foreground'], 3)

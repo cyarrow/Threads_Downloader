@@ -10,13 +10,13 @@
 //         note: the user's own words (''  = none; NULL in SQLite), see noteModel.js
 //         originals: file:// copies of `media`, same order, null where missing
 //         ([] = none kept), see originalsModel.js
-// Tag:  { id, name, parentId, color, createdAt }
+// Tag:  { id, name, parentId, color, icon, createdAt }
 // Rule: { id, kind: 'author' | 'keyword', value, tagId, createdAt } (自動標籤規則, tagRules.js)
 
 import { mergeTagTree } from './tagModel.js';
 
-// 1: posts, tags, post_tags, meta. 2: posts.note + tag_rules. 3: posts.originals.
-export const SCHEMA_VERSION = 3;
+// 1: posts, tags, post_tags, meta. 2: posts.note + tag_rules. 3: posts.originals. 4: tags.icon.
+export const SCHEMA_VERSION = 4;
 
 const SCHEMA = `
 PRAGMA foreign_keys = ON;
@@ -42,7 +42,8 @@ CREATE TABLE IF NOT EXISTS tags (
   name TEXT NOT NULL,
   parent_id TEXT REFERENCES tags(id) ON DELETE CASCADE,
   color TEXT NOT NULL,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  icon TEXT
 );
 CREATE TABLE IF NOT EXISTS post_tags (
   post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
@@ -66,6 +67,7 @@ CREATE TABLE IF NOT EXISTS tag_rules (
 const ADDED_COLUMNS = [
   { table: 'posts', column: 'note', type: 'TEXT' },
   { table: 'posts', column: 'originals', type: 'TEXT' },
+  { table: 'tags', column: 'icon', type: 'TEXT' },
 ];
 
 const POST_COLUMNS = {
@@ -119,6 +121,7 @@ const rowToTag = (row) => ({
   name: row.name,
   parentId: row.parent_id,
   color: row.color,
+  icon: row.icon || null,
   createdAt: row.created_at,
 });
 
@@ -217,16 +220,17 @@ function createRawSqlRepo(db) {
       }),
 
     insertTag: (tag) =>
-      db.runAsync('INSERT INTO tags (id, name, parent_id, color, created_at) VALUES (?, ?, ?, ?, ?)', [
+      db.runAsync('INSERT INTO tags (id, name, parent_id, color, created_at, icon) VALUES (?, ?, ?, ?, ?, ?)', [
         tag.id,
         tag.name,
         tag.parentId || null,
         tag.color,
         tag.createdAt,
+        tag.icon || null,
       ]),
 
     async updateTag(id, patch) {
-      const cols = { name: 'name', color: 'color', parentId: 'parent_id' };
+      const cols = { name: 'name', color: 'color', parentId: 'parent_id', icon: 'icon' };
       const keys = Object.keys(patch).filter((k) => cols[k]);
       if (!keys.length) return;
       await db.runAsync(`UPDATE tags SET ${keys.map((k) => `${cols[k]} = ?`).join(', ')} WHERE id = ?`, [
@@ -328,10 +332,10 @@ export function createMemoryRepo() {
       posts = posts.map((p) => (p.id === postId ? { ...p, tagIds: [...new Set(tagIds)] } : p));
     },
     async insertTag(tag) {
-      tags.push({ ...tag, parentId: tag.parentId || null });
+      tags.push({ ...tag, parentId: tag.parentId || null, icon: tag.icon || null });
     },
     async updateTag(id, patch) {
-      const known = Object.keys(patch).filter((k) => ['name', 'color', 'parentId'].includes(k));
+      const known = Object.keys(patch).filter((k) => ['name', 'color', 'parentId', 'icon'].includes(k));
       tags = tags.map((t) => (t.id === id ? { ...t, ...Object.fromEntries(known.map((k) => [k, patch[k]])) } : t));
       if (patch.color) tags = tags.map((t) => (t.parentId === id ? { ...t, color: patch.color } : t));
     },

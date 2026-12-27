@@ -40,6 +40,15 @@ export function useTagActions(s) {
     [repo, setTags],
   );
 
+  // The 3D object shown for a 大標籤.
+  const setTagIcon = useCallback(
+    async (id, icon) => {
+      setTags((list) => list.map((t) => (t.id === id ? { ...t, icon } : t)));
+      await repo.current.updateTag(id, { icon });
+    },
+    [repo, setTags],
+  );
+
   const deleteTag = useCallback(
     async (id) => {
       const gone = new Set(tagsRef.current.filter((t) => t.id === id || t.parentId === id).map((t) => t.id));
@@ -125,5 +134,5 @@ export function useTagActions(s) {
     [repo, postsRef, setPosts],
   );
 
-  return { createTag, renameTag, recolorTag, deleteTag, mergeTag, createRule, updateRule, deleteRule, applyRule, unapplyRule };
+  return { createTag, renameTag, recolorTag, setTagIcon, deleteTag, mergeTag, createRule, updateRule, deleteRule, applyRule, unapplyRule };
 }

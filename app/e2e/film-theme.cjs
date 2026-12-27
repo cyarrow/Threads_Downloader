@@ -31,7 +31,7 @@ run(__filename, async ({ base, newPage, check, step, scheme, out }) => {
 
   await step('switch theme in settings', async () => {
     await page.getByRole('button', { name: '設定' }).click(); await wait(600);
-    check('theme row defaults to 雜誌', (await page.getByRole('radio', { name: '主題：雜誌', checked: true }).count()) === 1);
+    check('theme row defaults to 相片', (await page.getByRole('radio', { name: '主題：相片', checked: true }).count()) === 1);
     await page.getByRole('radio', { name: '主題：底片' }).click(); await wait(500);
     check('底片 selected', (await page.getByRole('radio', { name: '主題：底片', checked: true }).count()) === 1);
     await shot('settings');

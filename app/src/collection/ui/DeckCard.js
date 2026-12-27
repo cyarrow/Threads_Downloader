@@ -63,14 +63,14 @@ function DeckCardImpl({ post, index, likeLabel, likeIcon = 'star', nopeLabel = '
   const ink = !film ? t.foreground : still ? t.onEdge : s.onPaper;
   const inkMuted = !film ? t.mutedForeground : still ? t.onEdgeMuted : s.onPaperMuted;
   const featuredColor = film ? ink : t.accent;
-  const nameColor = film ? inkMuted : tags[0] ? s.text : t.mutedForeground;
+  const nameColor = film && t.kickerTone === 'muted' ? inkMuted : tags[0] ? s.text : t.mutedForeground;
 
   return (
     <View
       style={[
         styles.card,
         { backgroundColor: surface, borderRadius: t.radius.xs },
-        film ? [styles.print, still && styles.printEdge] : { borderColor: t.border },
+        film ? [styles.print, t.depth === 'desk' && { boxShadow: t.printShadow }, still && styles.printEdge] : { borderColor: t.border },
       ]}
     >
       {/* No touch targets inside the art: on web this also keeps the browser from

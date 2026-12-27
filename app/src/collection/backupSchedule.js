@@ -33,7 +33,7 @@ export function collectionMarker(posts, tags, rules = []) {
     })
     .sort(byKey);
   const t = tags
-    .map((x) => [x.id, x.name, x.parentId || '', x.color || ''])
+    .map((x) => [x.id, x.name, x.parentId || '', x.color || '', ...(x.icon ? [x.icon] : [])])
     .sort(byKey);
   const r = rules.map((x) => [`${x.kind}:${x.value}:${x.tagId}`]).sort(byKey);
   return `${p.length}.${t.length}.${hash(JSON.stringify(r.length ? [p, t, r] : [p, t]))}`;

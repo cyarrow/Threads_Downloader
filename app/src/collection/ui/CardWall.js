@@ -9,6 +9,7 @@ import { IconButton, TagChip } from './base';
 import { EmptyState } from './Overlays';
 import { PostCard } from './PostCard';
 import { SelectableCell, SelectionBar, SelectionHeader } from './Selection';
+import { Desk } from './TagObject';
 import { TagScrollRow } from './TagScrollRow';
 import { MastheadRule } from './theme';
 import { allSelected, isSelectable, selectableIds } from '../batch';
@@ -129,6 +130,7 @@ export function CardWall({
 
   return (
     <View style={[styles.screen, { backgroundColor: t.background }]}>
+      <Desk />
       <FlashList
         data={posts}
         masonry

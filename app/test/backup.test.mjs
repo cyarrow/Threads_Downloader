@@ -22,6 +22,14 @@ test('makeBackup drops local cover paths and unfinished placeholders', () => {
   assert.deepEqual(b.posts[0].tagIds, ['b']);
 });
 
+test('a tag object picked by the user is backed up and restored; an unknown one is dropped', () => {
+  const b = parseBackup(JSON.stringify(makeBackup([], [{ ...tags[0], icon: 'pet' }, { id: 'c', name: '別的', parentId: null, color: 'sky', createdAt: 3 }])));
+  assert.equal(b.tags[0].icon, 'pet');
+  assert.equal('icon' in b.tags[1], false);
+  const plan = planImport({ ...b, tags: [b.tags[0], { ...b.tags[1], icon: '../x' }] }, { tags: [], posts: [] }, newId);
+  assert.deepEqual(plan.tagsToCreate.map((t) => t.icon), ['pet', undefined]);
+});
+
 test('parseBackup round-trips and rejects other files with a readable message', () => {
   const text = JSON.stringify(makeBackup(posts, tags));
   assert.equal(parseBackup(text).posts.length, 1);

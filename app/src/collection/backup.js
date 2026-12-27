@@ -6,6 +6,7 @@
 import { normalizeNote } from './noteModel.js';
 import { RULE_KINDS, normalizeRuleValue } from './tagRules.js';
 import { TAG_HUES } from './palette.js';
+import { isTagIcon } from './tagIcons.js';
 import { misplacedTags } from './tagModel.js';
 import { parseThreadsUrl } from '../threads.js';
 
@@ -36,7 +37,7 @@ export function makeBackup(posts, tags, rules = [], now = Date.now()) {
     app: BACKUP_APP,
     version: BACKUP_VERSION,
     exportedAt: now,
-    tags: tags.map(({ id, name, parentId, color, createdAt }) => ({ id, name, parentId: parentId || null, color, createdAt })),
+    tags: tags.map(({ id, name, parentId, color, icon, createdAt }) => ({ id, name, parentId: parentId || null, color, createdAt, ...(icon ? { icon } : {}) })),
     posts: posts
       .filter((p) => p.code)
       .map(({ code, url, author, caption, media, featured, downloaded, savedAt, tagIds, note }) => ({
@@ -128,7 +129,7 @@ export function planImport(backup, existing, newId) {
       idMap[t.id] = byKey.get(key);
       continue;
     }
-    const tag = { id: newId('t'), name: t.name, parentId, color: t.color, createdAt: num(t.createdAt) || Date.now() };
+    const tag = { id: newId('t'), name: t.name, parentId, color: t.color, createdAt: num(t.createdAt) || Date.now(), ...(isTagIcon(t.icon) ? { icon: t.icon } : {}) };
     byKey.set(key, tag.id);
     idMap[t.id] = tag.id;
     tagsToCreate.push(tag);

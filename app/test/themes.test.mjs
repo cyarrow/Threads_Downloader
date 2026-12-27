@@ -16,9 +16,10 @@ import { TAG_HUES } from '../src/collection/palette.js';
 
 const COLOR = /^(#[0-9A-F]{6}|rgba\(\d{1,3},\d{1,3},\d{1,3},(0|1|0?\.\d+)\))$/i;
 
-test('registry has both themes with display names, editorial first and default', () => {
-  assert.deepEqual(THEME_IDS, ['editorial', 'film']);
-  assert.equal(DEFAULT_THEME, 'editorial');
+test('registry has the three themes with display names, 相片 first and default', () => {
+  assert.deepEqual(THEME_IDS, ['prints', 'editorial', 'film']);
+  assert.equal(DEFAULT_THEME, 'prints');
+  assert.equal(THEMES.prints.name, '相片');
   assert.equal(THEMES.editorial.name, '雜誌');
   assert.equal(THEMES.film.name, '底片');
 });
@@ -45,6 +46,8 @@ test('every theme sets every layout knob to a known value and a full radius scal
   assert.equal(THEMES.film.knobs.printFrame, true);
   assert.equal(THEMES.film.knobs.marker, 'bar');
   assert.equal(THEMES.editorial.knobs.printFrame, false);
+  // Only 相片 lies on the desk; the other two keep their flat page.
+  assert.deepEqual(THEME_IDS.filter((id) => THEMES[id].knobs.depth === 'desk'), ['prints']);
 });
 
 test('the editorial theme keeps the values the 雜誌 screens shipped with', () => {
@@ -59,8 +62,9 @@ test('the editorial theme keeps the values the 雜誌 screens shipped with', () 
 
 test('unknown or missing theme ids fall back to the default', () => {
   assert.equal(normalizeThemeId('film'), 'film');
-  assert.equal(normalizeThemeId(null), 'editorial');
-  assert.equal(normalizeThemeId('nope'), 'editorial');
+  assert.equal(normalizeThemeId('editorial'), 'editorial');
+  assert.equal(normalizeThemeId(null), 'prints');
+  assert.equal(normalizeThemeId('nope'), 'prints');
 });
 
 test('tagStyle returns a complete surface + text set for every hue, theme and scheme', () => {
@@ -69,7 +73,7 @@ test('tagStyle returns a complete surface + text set for every hue, theme and sc
       const c = THEMES[id].colors[scheme];
       for (const hue of TAG_HUES) {
         const s = tagStyle(id, scheme, hue);
-        for (const k of ['mark', 'text', 'paper', 'onPaper', 'onPaperMuted']) assert.match(s[k], COLOR, `${id} ${scheme} ${hue} ${k}`);
+        for (const k of ['mark', 'text', 'tint', 'paper', 'onPaper', 'onPaperMuted']) assert.match(s[k], COLOR, `${id} ${scheme} ${hue} ${k}`);
         // Text on a paper always comes from the same theme + scheme as the paper.
         assert.ok([c.foreground, c.onPaper].includes(s.onPaper), `${id} ${scheme} ${hue} onPaper`);
       }

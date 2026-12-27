@@ -8,9 +8,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tagNameError } from '../collectionModel';
 import { cardStill } from '../media';
 import { TAG_HUES } from '../palette';
+import { TAG_ICONS, tagIcon } from '../tagIcons';
 import { tagHue, tagLabel } from '../tagModel';
 import { BRAND_FONT, TOUCH, icon, space, useCollectionTheme } from '../tokens';
 import { IconButton, PrimaryButton, SecondaryButton, Sheet, TagChip, useKeyboardOverlap } from './base';
+import { ObjectImage, TagObject } from './TagObject';
 import { SprocketRule, TagMark } from './theme';
 
 // Full-screen page (標籤管理, 自動標籤規則): back arrow + title, content, optional footer.
@@ -37,7 +39,7 @@ export function Page({ title, onClose, children, footer }) {
 
 // --- Tag manager ---------------------------------------------------------------
 
-function TagEditSheet({ tag, index, counts, rules = [], onClose, onRename, onRecolor, onMerge, onDelete }) {
+function TagEditSheet({ tag, index, counts, rules = [], onClose, onRename, onRecolor, onIcon, onMerge, onDelete }) {
   const t = useCollectionTheme();
   const [name, setName] = useState(tag.name);
   const [error, setError] = useState(null);
@@ -107,6 +109,28 @@ function TagEditSheet({ tag, index, counts, rules = [], onClose, onRename, onRec
                     );
                   })}
                 </View>
+                <Text style={[t.font.kicker, styles.fieldLabel, { color: t.mutedForeground }]}>小物（標籤頁上的圖）</Text>
+                <View style={styles.objects} accessibilityRole="radiogroup" accessibilityLabel="小物">
+                  {TAG_ICONS.map((o) => {
+                    const on = tagIcon(tag) === o.id;
+                    return (
+                      <Pressable
+                        key={o.id}
+                        onPress={() => onIcon(tag.id, o.id)}
+                        accessibilityRole="radio"
+                        accessibilityState={{ checked: on }}
+                        aria-checked={on}
+                        accessibilityLabel={`小物 ${o.name}`}
+                        style={({ pressed }) => [
+                          styles.object,
+                          { borderRadius: t.radius.sm, borderColor: on ? t.foreground : 'transparent', backgroundColor: on || pressed ? t.muted : 'transparent' },
+                        ]}
+                      >
+                        <ObjectImage id={o.id} size={56} />
+                      </Pressable>
+                    );
+                  })}
+                </View>
               </>
             )}
             <Text style={[t.font.meta, { color: t.mutedForeground }]}>
@@ -167,7 +191,7 @@ function TagEditSheet({ tag, index, counts, rules = [], onClose, onRename, onRec
   );
 }
 
-export function TagManager({ posts, index, rules, onClose, onRename, onRecolor, onMerge, onDelete }) {
+export function TagManager({ posts, index, rules, onClose, onRename, onRecolor, onIcon, onMerge, onDelete }) {
   const t = useCollectionTheme();
   const [editing, setEditing] = useState(null);
   const counts = useMemo(() => {
@@ -189,6 +213,7 @@ export function TagManager({ posts, index, rules, onClose, onRename, onRecolor, 
       <TagMark hue={tagHue(tag, index.byId)} size={child ? 'xs' : 'md'} style={child && styles.markSmall} />
       <Text style={[child ? t.font.body : t.font.headline, { color: t.foreground, flex: 1 }]}>{tag.name}</Text>
       <Text style={[t.font.caption, styles.count, { color: t.mutedForeground }]}>{counts[tag.id] || 0} 篇</Text>
+      {!child && <TagObject tag={tag} size={36} />}
       <Ionicons name="chevron-forward" size={icon.sm} color={t.mutedForeground} />
     </Pressable>
   );
@@ -218,6 +243,7 @@ export function TagManager({ posts, index, rules, onClose, onRename, onRecolor, 
           onClose={() => setEditing(null)}
           onRename={onRename}
           onRecolor={onRecolor}
+          onIcon={onIcon}
           onMerge={onMerge}
           onDelete={onDelete}
         />
@@ -306,6 +332,8 @@ const styles = StyleSheet.create({
   sheetBody: { gap: space.md, paddingBottom: space.md },
   input: { minHeight: TOUCH, borderWidth: 1.5, paddingHorizontal: space.md },
   inline: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  objects: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  object: { width: 60, height: 60, alignItems: 'center', justifyContent: 'center', borderWidth: 2 },
   swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginLeft: -space.xs },
   swatchTarget: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
   swatchFrame: { padding: 2, borderWidth: 2, },

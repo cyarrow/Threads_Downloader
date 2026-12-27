@@ -70,7 +70,7 @@ function StreamPostImpl({ post, index, width, active, onTag, onAuthor, onAction,
 
   return (
     <View style={[styles.post, film ? styles.postFilm : { borderBottomColor: t.border }]}>
-      {film && <SprocketRule height={12} pitch={16} style={styles.strip} />}
+      {t.rule === 'sprocket' && <SprocketRule height={12} pitch={16} style={styles.strip} />}
       <View style={styles.text}>
         <TagKicker hue={hue} featured={post.featured} untagged={!tags[0]} label={tags[0] ? tagLabel(tags[0], index.byId) : '未分類'} />
         {/* Byline: one ≥48dp touch target (handle + date) that opens the author's page. */}

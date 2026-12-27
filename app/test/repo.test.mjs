@@ -101,9 +101,11 @@ for (const [name, make] of [
       const repo = await setup();
       await repo.insertTag({ id: 'food', name: '美食', parentId: null, color: 'orange', createdAt: 3 });
       await repo.insertPost(post({ tagIds: ['fan-a', 'food'] }));
-      await repo.updateTag('fan', { name: '偶像', color: 'sky' });
+      await repo.updateTag('fan', { name: '偶像', color: 'sky', icon: 'heart' });
       let tags = await repo.listTags();
       assert.deepEqual(tags.filter((t) => t.id.startsWith('fan')).map((t) => [t.name, t.color]), [['偶像', 'sky'], ['某團', 'sky']]);
+      // The picked object belongs to that tag alone and survives a reload.
+      assert.deepEqual(tags.filter((t) => t.id.startsWith('fan')).map((t) => t.icon), ['heart', null]);
       await repo.mergeTag('food', 'fan');
       assert.deepEqual([...(await repo.listPosts())[0].tagIds].sort(), ['fan', 'fan-a']);
       await repo.deleteTag('fan');
@@ -221,6 +223,9 @@ describe('sqlite migration from schema 1', () => {
     assert.deepEqual(old.tagIds, ['fan']);
     await repo.updatePost('old', { note: '升級後的筆記' });
     assert.equal((await repo.findByCode('OLD')).note, '升級後的筆記');
+    assert.equal((await repo.listTags())[0].icon, null);
+    await repo.updateTag('fan', { icon: 'star' });
+    assert.equal((await repo.listTags())[0].icon, 'star');
     await repo.insertRule({ id: 'r', kind: 'author', value: 'a', tagId: 'fan', createdAt: 1 });
     await repo.deleteTag('fan');
     assert.deepEqual(await repo.listRules(), []);

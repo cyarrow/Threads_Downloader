@@ -38,6 +38,7 @@ import { UNCATEGORIZED, filterPosts, tagLabel } from '../tagModel';
 import { TOUCH, icon, space, useCollectionTheme } from '../tokens';
 import { ScreenHeader } from './HeaderActions';
 import { DeckCard } from './DeckCard';
+import { Desk, Illustration } from './TagObject';
 import { TagScrollRow } from './TagScrollRow';
 
 const GUTTER = 20;
@@ -154,10 +155,14 @@ function SwipeCard({ ref, post, index, top, drag, likeLabel, likeIcon, nopeLabel
   );
 
   const cardStyle = useAnimatedStyle(() => ({
+    // Held in 3D: the side it is pulled towards turns away, as if picked up by hand.
     transform: [
+      { perspective: 900 },
       { translateX: x.get() },
       { translateY: y.get() },
-      { rotate: reduce ? '0deg' : `${interpolate(x.get(), [-width, 0, width], [-14, 0, 14])}deg` },
+      { rotate: reduce ? '0deg' : `${interpolate(x.get(), [-width, 0, width], [-10, 0, 10])}deg` },
+      { rotateY: reduce ? '0deg' : `${interpolate(x.get(), [-width, 0, width], [-26, 0, 26], Extrapolation.CLAMP)}deg` },
+      { rotateX: reduce ? '0deg' : `${interpolate(y.get(), [-height, 0, height], [18, 0, -18], Extrapolation.CLAMP)}deg` },
     ],
   }));
   // Behind the top card: a little lower and smaller, growing into place as the
@@ -362,6 +367,7 @@ function DeckScreenImpl({ posts, index, filter, onFilter, onOpen, onAuthor, onPi
 
   return (
     <View style={[styles.screen, { backgroundColor: t.background, paddingTop: insets.top + space.sm }]}>
+      <Desk />
       <View style={styles.header}>
         <ScreenHeader title="翻翻" actions={actions} />
         <TagScrollRow
@@ -384,12 +390,13 @@ function DeckScreenImpl({ posts, index, filter, onFilter, onOpen, onAuthor, onPi
       <View style={styles.deckArea}>
         {empty ? (
           <View style={styles.empty}>
+            <Illustration name={triage ? 'done' : deck.queue.length ? 'prints' : filter ? 'box' : 'shelf'} />
             <Text style={[t.font.title, { color: t.foreground }]}>
               {triage ? '未分類都整理好了' : deck.queue.length ? '這一疊翻完了' : filter ? '這個標籤還沒有貼文' : '還沒有收藏'}
             </Text>
             <View style={[styles.rule, { backgroundColor: t.foreground }]} />
             <Text style={[t.font.body, { color: t.mutedForeground }]}>
-              {triage ? '新收藏沒有標籤時會出現在這裡。' : deck.queue.length ? `${deck.queue.length} 篇都看過了。` : '從 Threads 分享貼文，或按右上角的 ＋ 貼上連結。'}
+              {triage ? '這疊已經綁好，新的收藏沒有標籤時會出現在這裡。' : deck.queue.length ? `${deck.queue.length} 篇都看過了。` : '從 Threads 分享貼文，或按右上角的 ＋ 貼上連結。'}
             </Text>
             {!triage && deck.queue.length > 0 && (
               <Pressable
@@ -407,6 +414,7 @@ function DeckScreenImpl({ posts, index, filter, onFilter, onOpen, onAuthor, onPi
           </View>
         ) : (
           <>
+            {t.depth === 'desk' && <Stack left={left} />}
             {under && <SwipeCard key={under.id} post={under} index={index} top={false} drag={drag} />}
             <SwipeCard
               key={post.id}
@@ -450,6 +458,18 @@ function DeckScreenImpl({ posts, index, filter, onFilter, onOpen, onAuthor, onPi
       </View>
     </View>
   );
+}
+
+// 相片: the rest of the pile, plain prints peeking out askew under the top two.
+function Stack({ left }) {
+  const t = useCollectionTheme();
+  return ['-2.2deg', '1.7deg'].slice(0, Math.max(0, left - 1)).map((rotate) => (
+    <View
+      key={rotate}
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, { backgroundColor: t.edge, borderRadius: t.radius.xs, boxShadow: t.printShadow, transform: [{ rotate }] }]}
+    />
+  ));
 }
 
 // Memoised: it stays mounted while hidden and must not re-render for every

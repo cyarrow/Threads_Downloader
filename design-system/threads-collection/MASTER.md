@@ -303,12 +303,12 @@
 
 ---
 
-## 16. 主題（雜誌 / 底片）
+## 16. 主題（相片 / 雜誌 / 底片）
 
 ### 16.1 架構
 
 - 主題清單在 `app/src/collection/themes.js`（純資料，沒有 RN import）：每個主題有 `name`、淺色與深色兩組 `colors`（全部 30 個 token，見 `COLOR_TOKENS`）、`knobs`（版面開關與圓角）。`test/themes.test.mjs` 檢查每個主題、每個模式都定義齊全。
-- 使用者在 **設定 › 主題**（雜誌 | 底片 分段按鈕）切換，立即生效；選擇存在 SQLite `meta` 表的 `theme`（`store.js`，和 `quick_save` 同一套），預設 `editorial`，讀到不認得的值也回到預設。
+- 使用者在 **設定 › 主題**（相片 | 雜誌 | 底片 分段按鈕）切換，立即生效；選擇存在 SQLite `meta` 表的 `theme`（`store.js`，和 `quick_save` 同一套），預設 `prints`（2026-12-27 起；原本停在雜誌的手機會換過來一次，`meta.prints_default` 記錄已換過，之後選什麼就是什麼），讀到不認得的值也回到預設。
 - `CollectionProvider` 把選擇放進 `ThemeProvider`（`tokens.js`），所以 App 裡所有畫面都拿得到。主題在開啟資料庫後最先讀，早於預設標籤與舊紀錄搬移。
 
 ### 16.2 畫面怎麼用（新畫面照這個寫）
@@ -316,12 +316,12 @@
 ```js
 const t = useCollectionTheme();
 // 顏色：t.background、t.card、t.foreground、t.mutedForeground、t.outline、t.accent…（和以前一樣）
-// t.scheme 'light' | 'dark'；t.theme 'editorial' | 'film'；t.themeName '雜誌' | '底片'
+// t.scheme 'light' | 'dark'；t.theme 'prints' | 'editorial' | 'film'；t.themeName '相片' | '雜誌' | '底片'
 // t.font.display / title / card / quote / kicker / imprint …   ← 不要再 import { font }
 // t.radius.xs / sm / md / lg / sheet / full                    ← 不要再 import { radius }
-// 版面開關：t.printFrame、t.rule ('line' | 'sprocket')、t.marker ('square' | 'bar')、
+// 版面開關：t.printFrame、t.depth ('flat' | 'desk')、t.rule ('line' | 'sprocket')、t.marker ('square' | 'bar')、
 //          t.textCard ('tint' | 'lined')、t.kickerTone ('tag' | 'muted')
-// 標籤色：t.tag(hue) → { mark, text, paper, onPaper, onPaperMuted, paperRule }
+// 標籤色：t.tag(hue) → { mark, text, tint, paper, onPaper, onPaperMuted, paperRule }
 ```
 
 元件（`app/src/collection/ui/theme/`，`import { … } from './theme'`）：
@@ -402,6 +402,24 @@ const t = useCollectionTheme();
 - **串流**：每篇前面一條齒孔條（不畫細線）；媒體是相片（左右各留 14，寬度 `width - 14*2 - PRINT_INSET`，日期壓印用 `savedAt`）；純文字貼文是大一號的相片背面；欄目標用 `<TagKicker>`。
 
 ---
+
+### 16.6 相片（`themes.js` 的 `prints`，預設）
+
+收藏是一張張有厚度的沖印照片，放在左上打光的桌面上。
+
+- **桌面**：`<Desk />`（`ui/TagObject.js`）放在畫面第一層，畫面自己的 `backgroundColor` 仍是 `t.background`。圖由 `art/export.py` 依 `themes.js` 的 `DESK`（最亮、最暗兩色）畫出；對比檢查會拿文字和這兩端比。用在收藏牆、所有標籤、翻翻。
+- **相片紙**：`<PrintSheet color tilt ribbon>`；`<Print>` 也用它，另有 `footer`（寫在照片下方白邊的內容）。厚度靠 `t.printShadow`（兩層實邊＋貼地陰影＋長陰影；深色另加頂端亮邊）。欄目標、內文、筆記都寫在白邊上，文字卡則寫在紙上。
+- **歪斜**：`printTilt(post.id, wide)`，依 id 固定，最多 1.5°，整排的精選減半。只有收藏牆會歪，內頁和串流是正的。
+- **精選**：玫瑰色緞帶掛在右上，仍有「精選」文字。
+- **深色**：黑色相紙、淺色字，不是白邊，夜裡看才不刺眼。
+- **翻翻**：最上面那張跟著手指 3D 傾斜（所有主題都有；減少動態效果時關閉），底下多兩張歪的空白相紙。
+
+### 16.7 標籤小物（每個主題都有）
+
+- 每個大標籤有一個 3D 小物：`tagIcons.js` 的 `tagIcon(tag)` 依序看使用者選的（`tags.icon`）、名稱裡的關鍵字、最後是紙標籤。17 個可選，在 **標籤管理 › 點標籤 › 小物**。備份會帶上選過的小物。
+- 用在：所有標籤（相片主題站在封面右下，其他主題在名稱旁邊）、標籤頁頂端的色塊、標籤管理。旁邊一定有標籤名稱，小物本身不給讀屏。
+- 空白頁用 `<Illustration name>`：`shelf`（還沒有收藏）、`box`（找不到）、`prints`（翻完一疊）、`done`（未分類整理完）。
+- 新增小物：在 `art/scenes.py` 加 `tag-<id>`、輸出 PNG、跑 `art/export.py`，再加到 `tagIcons.js` 和 `TagObject.js`（`test/tagIcons.test.mjs` 會檢查有沒有漏）。
 
 ## 17. 自動標籤規則與個人筆記（2026-11-07）
 

@@ -171,7 +171,16 @@ export function CollectionProvider({ children, onNotice }) {
         }
       });
       // The theme first, before seeding and migration, so the first screen is drawn in it.
-      const th = normalizeThemeId(await r.getMeta('theme'));
+      // 相片 became the default in 2026-12: a phone still on the old default (雜誌)
+      // moves to it once; choosing 雜誌 again afterwards sticks, and 底片 is kept.
+      let th = normalizeThemeId(await r.getMeta('theme'));
+      if (!(await r.getMeta('prints_default'))) {
+        if (th === 'editorial') {
+          th = DEFAULT_THEME;
+          await r.setMeta('theme', th);
+        }
+        await r.setMeta('prints_default', '1');
+      }
       if (alive) setThemeState(th);
       await seed(r);
       // 小標籤 that an old merge left where no screen shows them.
@@ -228,7 +237,7 @@ export function CollectionProvider({ children, onNotice }) {
   const { webView: fetcherView, speed: fetchSpeed, noteLogout } = fetcher;
   const { ruleHits, addFromUrl, retry, retryAllFailed, retryLoginFailures, readPost } = reading;
   const { setPostTags, setFeatured, toggleFeatured, setFeaturedMany, markDownloaded, removeMany, remove, undoRemove, setTagsMany, setNote } = postActions;
-  const { createTag, renameTag, recolorTag, deleteTag, mergeTag, createRule, updateRule, deleteRule, applyRule, unapplyRule } = tagActions;
+  const { createTag, renameTag, recolorTag, setTagIcon, deleteTag, mergeTag, createRule, updateRule, deleteRule, applyRule, unapplyRule } = tagActions;
   const { on: keepsOriginals, setOn: setKeepOriginals, clear: clearOriginals, size: originalsSize } = originals;
   const value = useMemo(
     () => ({
@@ -237,7 +246,7 @@ export function CollectionProvider({ children, onNotice }) {
       fetcherView, fetchSpeed, noteLogout,
       addFromUrl, resolveId, retry, refresh, retryLoginFailures, retryAllFailed, readPost,
       setPostTags, toggleFeatured, setFeatured, markDownloaded, remove, removeMany, undoRemove, setTagsMany, setFeaturedMany, setNote,
-      createTag, renameTag, recolorTag, deleteTag, mergeTag, createRule, updateRule, deleteRule, applyRule, unapplyRule,
+      createTag, renameTag, recolorTag, setTagIcon, deleteTag, mergeTag, createRule, updateRule, deleteRule, applyRule, unapplyRule,
       setDownloadToo, setQuickSave,
       exportBackup, importBackup, autoBackup,
       keepsOriginals, setKeepOriginals, clearOriginals, originalsSize,
@@ -245,7 +254,7 @@ export function CollectionProvider({ children, onNotice }) {
     [ready, loadError, reload, posts, tags, recent, rules, ruleHits, downloadToo, quickSave, fetcherView, fetchSpeed, noteLogout,
       addFromUrl, resolveId, retry, refresh, retryLoginFailures, retryAllFailed, readPost,
       setPostTags, toggleFeatured, setFeatured, markDownloaded, remove, removeMany, undoRemove, setTagsMany, setFeaturedMany, setNote,
-      createTag, renameTag, recolorTag, deleteTag, mergeTag, createRule, updateRule, deleteRule, applyRule, unapplyRule,
+      createTag, renameTag, recolorTag, setTagIcon, deleteTag, mergeTag, createRule, updateRule, deleteRule, applyRule, unapplyRule,
       setDownloadToo, setQuickSave, exportBackup, importBackup, autoBackup,
       keepsOriginals, setKeepOriginals, clearOriginals, originalsSize],
   );

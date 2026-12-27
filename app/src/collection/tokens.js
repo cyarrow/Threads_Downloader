@@ -53,7 +53,26 @@ const filmFont = {
   kicker: { fontSize: 12, lineHeight: 16, fontWeight: '500', letterSpacing: 1 },
 };
 
-const FONTS = { editorial: font, film: filmFont };
+// 相片: captions are written on the print's edge, so a wall card's words are a
+// little smaller than 雜誌's.
+const printsFont = {
+  ...font,
+  card: { fontSize: 14, lineHeight: 21, fontFamily: BRAND_FONT },
+  cardFeatured: { fontSize: 19, lineHeight: 27, fontFamily: BRAND_FONT },
+};
+
+const FONTS = { prints: printsFont, editorial: font, film: filmFont };
+
+// How a print sits on its page. 底片: one soft line of shadow. 相片: the paper's own
+// thickness (two solid steps), a contact shadow and a long soft one; at night a lit
+// top edge does the work the shadow can't do on a dark desk.
+const PRINT_SHADOW = {
+  flat: { light: '0px 1px 2px rgba(0,0,0,0.18)', dark: '0px 1px 2px rgba(0,0,0,0.18)' },
+  desk: {
+    light: '0px 1px 0px #DDD3C0, 0px 2px 0px #CBBFA8, 0px 4px 4px rgba(72,54,28,0.20), 0px 12px 18px rgba(72,54,28,0.20)',
+    dark: 'inset 0px 1px 0px rgba(255,255,255,0.14), 0px 1px 0px #221E1A, 0px 2px 0px #0E0C0B, 0px 12px 20px rgba(0,0,0,0.6)',
+  },
+};
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 };
 // 雜誌 corners (module default; screens use t.radius for the current theme).
@@ -87,6 +106,7 @@ function resolve(id, scheme) {
     theme: id,
     themeName: theme.name,
     ...knobs,
+    printShadow: PRINT_SHADOW[knobs.depth][scheme],
     font: FONTS[id] || font,
     radius: r,
     tag: (hue) => tags[hue] || tags.slate,
@@ -110,8 +130,8 @@ export function useThemeChoice() {
   return { id, setTheme, choices: THEME_CHOICES };
 }
 
-// Colour tokens + `scheme` (as before), plus `theme` ('editorial' | 'film'),
-// `themeName`, `font`, `radius`, the layout knobs (`printFrame`, `rule`, `marker`,
+// Colour tokens + `scheme` (as before), plus `theme` ('prints' | 'editorial' | 'film'),
+// `themeName`, `font`, `radius`, the layout knobs (`printFrame`, `depth`, `rule`, `marker`,
 // `textCard`, `kickerTone`) and `tag(hue)` → { mark, text, paper, onPaper,
 // onPaperMuted, paperRule }. See MASTER.md §16 for how screens use them.
 export function useCollectionTheme() {

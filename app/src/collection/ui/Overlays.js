@@ -7,6 +7,7 @@ import { EASE_OUT, useReduceMotion } from '../../ui/motion';
 import { canDownload } from '../originalsModel';
 import { TOUCH, elevation, icon, space, useCollectionTheme } from '../tokens';
 import { PrimaryButton, Sheet } from './base';
+import { Illustration } from './TagObject';
 
 // A menu line, like an entry in a table of contents: hairline rule underneath,
 // square corners. `last` drops the rule on the final row of a group.
@@ -102,18 +103,16 @@ export function Toast({ toast, onUndo, onHide }) {
   );
 }
 
-// Empty page of the magazine: an outlined icon, a WenKai heading over a short ink
+// Empty page: a 3D picture (four tag objects, or an open box), a WenKai heading over a short ink
 // rule, then the explanation and one action — set flush left like the masthead.
-// `text` ({ title, body, action, icon }) overrides the wording, e.g. an author
+// `text` ({ title, body, action, art }) overrides the wording, e.g. an author
 // page whose posts were all deleted.
 export function EmptyState({ filtered, onAction, text }) {
   const t = useCollectionTheme();
   if (text && !filtered) {
     return (
       <View style={styles.empty}>
-        <View style={[styles.emptyIcon, { borderRadius: t.radius.xs, borderColor: t.border }]}>
-          <Ionicons name={text.icon || 'person-outline'} size={28} color={t.mutedForeground} />
-        </View>
+        <Illustration name={text.art || 'box'} />
         <Text style={[t.font.title, { color: t.foreground }]}>{text.title}</Text>
         <View style={[styles.emptyRule, { backgroundColor: t.foreground }]} />
         <Text style={[t.font.body, { color: t.mutedForeground }]}>{text.body}</Text>
@@ -127,9 +126,7 @@ export function EmptyState({ filtered, onAction, text }) {
   }
   return (
     <View style={styles.empty}>
-      <View style={[styles.emptyIcon, { borderRadius: t.radius.xs, borderColor: t.border }]}>
-        <Ionicons name={filtered ? 'pricetag-outline' : 'bookmarks-outline'} size={28} color={t.mutedForeground} />
-      </View>
+      <Illustration name={filtered ? 'box' : 'shelf'} />
       <Text style={[t.font.title, { color: t.foreground }]}>
         {filtered ? '找不到符合的貼文' : '還沒有收藏'}
       </Text>
@@ -167,7 +164,6 @@ const styles = StyleSheet.create({
   },
   undo: { minHeight: TOUCH, minWidth: TOUCH, justifyContent: 'center', alignItems: 'center', paddingHorizontal: space.md },
   empty: { alignItems: 'flex-start', gap: space.md, paddingHorizontal: space.sm, paddingVertical: space.xxl },
-  emptyIcon: { width: 56, height: 56, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginBottom: space.xs },
   emptyRule: { width: 32, height: 2 },
   emptyAction: { alignSelf: 'stretch', marginTop: space.sm },
 });

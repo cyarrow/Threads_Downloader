@@ -9,7 +9,7 @@ import { tagHue, tagLabel } from '../tagModel';
 import { icon, space, useCollectionTheme } from '../tokens';
 import { PressScale } from './base';
 import { NoteLine } from './Notes';
-import { PhotoBack, Print, TagKicker } from './theme';
+import { PhotoBack, Print, PrintSheet, TagKicker, printTilt } from './theme';
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
@@ -82,6 +82,8 @@ function Meta({ post, kind }) {
 // The user's note (個人筆記) shows as one line: 雜誌 — pencil + first line above
 // the meta line; 底片 — handwritten on the print's bottom edge, or in pencil on
 // the photo's back for a text-only post.
+// 相片: the same print, lying a little askew on the desk, with the kicker, words
+// and note written on its own edge; 精選 has a ribbon.
 // `wide`: the wall is in its 3-column (tablet / landscape) layout, where a
 // full-row featured card needs a flatter image to stay within the screen.
 // `maxMediaHeight` keeps any one image from filling a short (landscape) screen.
@@ -98,6 +100,7 @@ function PostCardImpl({ post, index, onOpen, onMenu, onRetry, onStale, wide, max
   const first = post.media[0];
   const still = cardStill(post);
   const visual = !!(first || still);
+  const desk = t.depth === 'desk';
   const rule = t.printFrame ? styles.unruled : { borderBottomColor: t.border };
   const note = noteFirstLine(post.note);
 
@@ -146,6 +149,32 @@ function PostCardImpl({ post, index, onOpen, onMenu, onRetry, onStale, wide, max
   const metaKind = first ? (first.type === 'video' ? '影片' : post.media.length > 1 ? `${post.media.length} 張` : null) : null;
   const printKind = first ? (first.type === 'video' ? 'video' : post.media.length > 1 ? 'multi' : null) : null;
 
+  const words = (
+    <>
+      <Kicker post={post} tags={tags} hue={hue} index={index} />
+      {visual && !!post.caption && (
+        <Text style={[post.featured ? t.font.cardFeatured : t.font.card, { color: t.foreground }]} numberOfLines={t.printFrame ? 2 : 3}>
+          {post.caption}
+        </Text>
+      )}
+      {!!note && (desk ? visual : !t.printFrame) && <NoteLine text={note} />}
+      <Meta post={post} kind={metaKind} />
+    </>
+  );
+  const sheet = desk && { tilt: printTilt(post.id, post.featured), ribbon: post.featured && 'large' };
+  const back = (
+    <PhotoBack
+      hue={hue}
+      text={post.caption}
+      savedAt={post.savedAt}
+      author={post.author}
+      textStyle={post.featured ? t.font.cardFeatured : t.font.quote}
+      numberOfLines={8}
+      note={note}
+      style={desk ? styles.backOnSheet : styles.mediaGap}
+    />
+  );
+
   return (
     <PressScale
       onPress={() => onOpen(post)}
@@ -157,7 +186,7 @@ function PostCardImpl({ post, index, onOpen, onMenu, onRetry, onStale, wide, max
       style={[styles.wrap, rule]}
     >
       {visual ? (
-        <Print savedAt={post.savedAt} kind={printKind} count={post.media.length} note={note} style={styles.mediaGap}>
+        <Print savedAt={post.savedAt} kind={printKind} count={post.media.length} note={desk ? null : note} style={styles.mediaGap} {...sheet} footer={desk && <View style={styles.written}>{words}</View>}>
           {/* recyclingKey: the list reuses card views while scrolling; without it a
               recycled card briefly shows the previous post's image. */}
           <Image
@@ -175,26 +204,15 @@ function PostCardImpl({ post, index, onOpen, onMenu, onRetry, onStale, wide, max
             accessible={false}
           />
         </Print>
+      ) : desk ? (
+        <PrintSheet color={t.tag(hue).paper} {...sheet} style={styles.mediaGap}>
+          {back}
+          <View style={[styles.written, styles.writtenBack]}>{words}</View>
+        </PrintSheet>
       ) : (
-        <PhotoBack
-          hue={hue}
-          text={post.caption}
-          savedAt={post.savedAt}
-          author={post.author}
-          textStyle={post.featured ? t.font.cardFeatured : t.font.quote}
-          numberOfLines={8}
-          note={note}
-          style={styles.mediaGap}
-        />
+        back
       )}
-      <Kicker post={post} tags={tags} hue={hue} index={index} />
-      {visual && !!post.caption && (
-        <Text style={[post.featured ? t.font.cardFeatured : t.font.card, { color: t.foreground }]} numberOfLines={t.printFrame ? 2 : 3}>
-          {post.caption}
-        </Text>
-      )}
-      {!!note && !t.printFrame && <NoteLine text={note} />}
-      <Meta post={post} kind={metaKind} />
+      {!desk && words}
     </PressScale>
   );
 }
@@ -207,6 +225,9 @@ const styles = StyleSheet.create({
   stack: { gap: space.sm },
   media: { width: '100%' },
   mediaGap: { marginBottom: 2 },
+  written: { gap: 6, paddingTop: space.sm, paddingHorizontal: 4, paddingBottom: 4 },
+  writtenBack: { paddingTop: 0, paddingHorizontal: 14, paddingBottom: 12 },
+  backOnSheet: { boxShadow: 'none', backgroundColor: 'transparent' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   flex: { flex: 1 },

@@ -28,7 +28,9 @@ run(__filename, async ({ base, newPage, check, step, until, scheme, out }) => {
   };
   // The 翻翻 top card: the only visible button labelled "@author，…" on that tab.
   const topCard = () => page.getByRole('button', { name: /^@/ }).first();
-  const topLabel = async () => topCard().getAttribute('aria-label');
+  // Two of the seeded posts read the same (IMG1 and IMG2), and the shuffle can put
+  // them side by side, so a card is told apart by its label plus 「剩 N 張」.
+  const topLabel = async () => `${await topCard().getAttribute('aria-label')} ${await page.getByText(/^剩 \d+ 張$/).first().innerText().catch(() => '')}`;
   const drag = async (dx, dy, { hold = false } = {}) => {
     const b = await topCard().boundingBox();
     const x = b.x + b.width / 2, y = b.y + b.height / 2;

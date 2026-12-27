@@ -112,6 +112,30 @@ for (const [name, make] of [
       assert.deepEqual((await repo.listPosts())[0].tagIds, []);
     });
 
+    test('merging a parent into a child of another parent keeps its children two levels deep', async () => {
+      const repo = await setup();
+      await repo.insertTag({ id: 'life', name: '生活', parentId: null, color: 'green', createdAt: 3 });
+      await repo.insertTag({ id: 'home', name: '居家', parentId: 'life', color: 'green', createdAt: 4 });
+      await repo.mergeTag('fan', 'home');
+      const kid = (await repo.listTags()).find((t) => t.id === 'fan-a');
+      assert.deepEqual([kid.parentId, kid.color], ['life', 'green']);
+      await repo.mergeTag('life', 'home'); // into its own child, which moves up
+      const left = await repo.listTags();
+      assert.deepEqual(left.map((t) => [t.id, t.parentId]), [['fan-a', 'home'], ['home', null]]);
+      await repo.updateTag('fan-a', { parentId: null });
+      assert.equal((await repo.listTags()).find((t) => t.id === 'fan-a').parentId, null);
+    });
+
+    test('kept originals round-trip', async () => {
+      const repo = await setup();
+      await repo.insertPost(post());
+      assert.deepEqual((await repo.listPosts())[0].originals, []);
+      await repo.updatePost('p1', { originals: ['file:///1.jpg', null] });
+      assert.deepEqual((await repo.listPosts())[0].originals, ['file:///1.jpg', null]);
+      await repo.updatePost('p1', { originals: [] });
+      assert.deepEqual((await repo.findByCode('ABC')).originals, []);
+    });
+
     test('notes round-trip; empty means no note', async () => {
       const repo = await setup();
       await repo.insertPost(post({ note: '想去這間' }));

@@ -113,7 +113,7 @@ function PostCardImpl({ post, index, onOpen, onMenu, onRetry, onStale, wide, max
     return (
       <View style={[styles.failed, { borderColor: t.border, borderRadius: t.radius.xs }]}>
         <Ionicons name="alert-circle" size={icon.lg} color={t.danger} />
-        <Text style={[t.font.label, { color: t.foreground }]}>{failureLabel(post.error)}</Text>
+        <Text style={[t.font.label, { color: t.foreground, textAlign: 'center' }]}>{failureLabel(post.error)}</Text>
         <Text style={[t.font.meta, { color: t.mutedForeground, textAlign: 'center' }]} numberOfLines={2}>
           {post.author ? `@${post.author}` : post.url.replace(/^https:\/\/www\./, '')}
         </Text>
@@ -140,7 +140,7 @@ function PostCardImpl({ post, index, onOpen, onMenu, onRetry, onStale, wide, max
     (post.caption || '').slice(0, 30),
     tags.length && `標籤：${tags.map((tg) => tg.name).join('、')}`,
     note && `我的筆記：${note.slice(0, 30)}`,
-    post.status === 'sourceDeleted' && '原貼文已刪除',
+    post.status === 'sourceDeleted' && '原貼文已刪除或不公開',
     post.downloaded && '已下載',
   ].filter(Boolean).join('，');
   const metaKind = first ? (first.type === 'video' ? '影片' : post.media.length > 1 ? `${post.media.length} 張` : null) : null;

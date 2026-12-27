@@ -47,7 +47,7 @@ function shortDate(ts) {
 // `likeLabel`: 「精選」 normally, 「＋ 美食」 when sorting 未分類.
 // `onAuthor` / `onAuthorPressIn`: the top card's @handle is a link (the deck
 // passes them only for the card on top).
-function DeckCardImpl({ post, index, likeLabel, likeIcon = 'heart', nopeLabel = '下一張', likeStyle, nopeStyle, onAuthor, onAuthorPressIn }) {
+function DeckCardImpl({ post, index, likeLabel, likeIcon = 'star', nopeLabel = '下一張', likeStyle, nopeStyle, onAuthor, onAuthorPressIn }) {
   const t = useCollectionTheme();
   const film = t.printFrame;
   const tags = post.tagIds.map((id) => index.byId[id]).filter(Boolean);

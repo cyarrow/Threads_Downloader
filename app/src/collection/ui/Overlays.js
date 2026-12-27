@@ -4,6 +4,7 @@ import Animated, { FadeIn, FadeInDown, FadeOut, FadeOutDown } from 'react-native
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EASE_OUT, useReduceMotion } from '../../ui/motion';
+import { canDownload } from '../originalsModel';
 import { TOUCH, elevation, icon, space, useCollectionTheme } from '../tokens';
 import { PrimaryButton, Sheet } from './base';
 
@@ -39,7 +40,7 @@ export function CardMenu({ post, onClose, onAction, selectable }) {
       <View style={styles.menu}>
         <MenuRow iconName={post.featured ? 'star' : 'star-outline'} label={post.featured ? '取消精選' : '設為精選（放大成整排）'} onPress={act('feature')} />
         <MenuRow iconName="pricetags-outline" label="編輯標籤" onPress={act('tags')} />
-        {post.status !== 'sourceDeleted' && (
+        {canDownload(post) && (
           <MenuRow iconName="download-outline" label={post.downloaded ? '再次下載' : '下載到相簿'} onPress={act('download')} />
         )}
         <MenuRow iconName="open-outline" label="在 Threads 開啟" onPress={act('open')} />
@@ -134,7 +135,7 @@ export function EmptyState({ filtered, onAction, text }) {
       </Text>
       <View style={[styles.emptyRule, { backgroundColor: t.foreground }]} />
       <Text style={[t.font.body, { color: t.mutedForeground }]}>
-        {filtered ? '換個關鍵字或標籤，或清除篩選看看全部。' : '在 Threads 貼文點「分享」選「Threads 下載」，或按右上角的 ＋（收藏連結）貼上網址。'}
+        {filtered ? '換個關鍵字或標籤，或清除篩選看看全部。' : '在 Threads 貼文點「分享」選「Threads 收藏」，或按右上角的 ＋（收藏連結）貼上網址。'}
       </Text>
       <View style={styles.emptyAction}>
         <PrimaryButton title={filtered ? '清除篩選' : '貼上連結收藏'} iconName={filtered ? 'close' : 'add'} onPress={onAction} />

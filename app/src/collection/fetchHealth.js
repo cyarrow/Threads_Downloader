@@ -7,7 +7,8 @@
 //   { type: 'miss', url, structural }    page loaded, but no post data was found.
 //       structural: the page DID contain JSON mentioning the post (with media
 //       keys), yet the post object couldn't be picked out of it.
-//   { type: 'error', kind }              timeout / network; says nothing either way
+//   { type: 'error', kind }              timeout / network / limited (HTTP 429);
+//       says nothing either way
 //
 // A single miss is usually a deleted or private post ('invalid'), or — when we
 // have no sign the session works — a logged-out page ('login'). But if the
@@ -94,6 +95,9 @@ export function createHealthTracker() {
     noteLogin() {
       state = noteLogin();
     },
+    noteLogout() {
+      state = initialHealth();
+    },
   };
 }
 
@@ -106,6 +110,8 @@ export function failureLabel(error) {
       return '暫時讀不到內容';
     case 'invalid':
       return '可能已刪除或不公開';
+    case 'limited':
+      return 'Threads 暫時限制讀取';
     default:
       return '讀取失敗';
   }

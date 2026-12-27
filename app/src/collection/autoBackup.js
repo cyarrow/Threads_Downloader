@@ -94,7 +94,7 @@ export function useAutoBackup({ repo, ready, posts, postsRef, tagsRef, rulesRef 
         try {
           for (const f of planPrune(resolveBackupFiles(listBackupFolder(cur.folderUri), own))) {
             deleteBackupFile(f.uri);
-            own = own.filter((x) => x.uri !== f.uri);
+            own = own.filter((x) => x.uri !== f.uri && x.name !== f.name);
           }
         } catch {
           // Pruning is best effort; the new backup is already safe.

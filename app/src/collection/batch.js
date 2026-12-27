@@ -1,3 +1,5 @@
+import { canDownload } from './originalsModel.js';
+
 // Pure helpers for selecting many cards and editing them at once.
 // A tag's state across the selection: 'all' | 'some' | 'none'.
 // Selections can hold thousands of ids (全選 on a big wall), so lookups go
@@ -89,7 +91,7 @@ export function splitDownloadable(posts, ids) {
   const skipped = [];
   for (const p of posts) {
     if (!picked.has(p.id)) continue;
-    if (p.status === 'sourceDeleted' || p.status === 'failed' || p.status === 'loading' || !p.media?.length) skipped.push(p);
+    if (p.status === 'failed' || p.status === 'loading' || !p.media?.length || !canDownload(p)) skipped.push(p);
     else ok.push(p);
   }
   return { ok, skipped };

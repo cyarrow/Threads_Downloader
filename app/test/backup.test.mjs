@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { backupFileName, makeBackup, parseBackup, planImport } from '../src/collection/backup.js';
+import { backupFileName, backupReadAt, makeBackup, parseBackup, planImport } from '../src/collection/backup.js';
 
 let n = 0;
 const newId = (prefix) => `${prefix}${++n}`;
@@ -26,7 +26,7 @@ test('parseBackup round-trips and rejects other files with a readable message', 
   const text = JSON.stringify(makeBackup(posts, tags));
   assert.equal(parseBackup(text).posts.length, 1);
   assert.throws(() => parseBackup('nope'), /不是收藏備份檔/);
-  assert.throws(() => parseBackup('{"app":"other"}'), /不是 Threads 下載/);
+  assert.throws(() => parseBackup('{"app":"other"}'), /不是 Threads 收藏/);
   assert.throws(() => parseBackup(JSON.stringify({ ...makeBackup([], []), version: 99 })), /較新的版本/);
 });
 
@@ -99,4 +99,37 @@ test('version 1 backups (no notes, no rules) still import', () => {
   assert.equal(plan.postsToInsert[0].note, '');
   assert.deepEqual(plan.rulesToCreate, []);
   assert.deepEqual(plan.notesToFill, []);
+});
+
+test('a damaged backup imports what is good instead of failing', () => {
+  const text = JSON.stringify({
+    app: 'threads-downloader',
+    version: 2,
+    tags: [null, { id: 1, name: 'x' }, { id: 't', name: '  ' }, { id: 'a', name: '生活', color: 'nope', createdAt: 'x' }],
+    posts: [null, 'x', { code: 'C9', url: 'https://www.threads.com/@x/post/C9', tagIds: 'a', savedAt: 'yesterday', media: {} }],
+    rules: [null, { kind: 'author', value: 5, tagId: 'a' }],
+  });
+  const plan = planImport(parseBackup(text), { posts: [], tags: [] }, newId);
+  assert.deepEqual(plan.tagsToCreate.map((t) => [t.name, t.color, typeof t.createdAt]), [['生活', 'slate', 'number']]);
+  assert.equal(plan.postsToInsert.length, 1);
+  assert.equal(typeof plan.postsToInsert[0].savedAt, 'number');
+  assert.deepEqual(plan.postsToInsert[0].tagIds, []);
+});
+
+test('a backup made while 小標籤 were hidden brings them back', () => {
+  const b = makeBackup([], [
+    { id: 'l', name: '生活', parentId: null, color: 'green' },
+    { id: 'h', name: '居家', parentId: 'l', color: 'green' },
+    { id: 'k', name: '咖啡', parentId: 'h', color: 'orange' },
+  ]);
+  const plan = planImport(parseBackup(JSON.stringify(b)), { posts: [], tags: [] }, newId);
+  const id = (name) => plan.tagsToCreate.find((t) => t.name === name);
+  assert.equal(id('咖啡').parentId, id('生活').id);
+});
+
+test('backupReadAt never lies in the future', () => {
+  assert.equal(backupReadAt({ exportedAt: 5 }, 100), 5);
+  assert.equal(backupReadAt({ exportedAt: 500 }, 100), 100);
+  assert.equal(backupReadAt({ exportedAt: 'x' }, 100), 100);
+  assert.equal(backupReadAt({}, 100), 100);
 });

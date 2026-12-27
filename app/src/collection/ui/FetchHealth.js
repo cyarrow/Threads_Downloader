@@ -16,16 +16,21 @@ const COPY = {
   failed: (n) => ({ title: `${n}\u00A0篇讀取失敗`, action: '全部重試', icon: 'alert-circle-outline' }),
 };
 
-// Health strip at the top of the wall when posts keep failing to load: a
-// hairline-ruled row like a magazine's errata notice (no filled box), a danger
-// icon, the reason, and one accent text action. Hidden with ✕ until the number
-// of failures grows again.
-export function FetchHealth({ posts, onRetryAll, onLogin }) {
-  const t = useCollectionTheme();
+// What the strip has to say, or null: { summary, dismiss }. Closed with ✕ it stays
+// quiet until the number of failures grows again.
+export function useFetchHealth(posts) {
   const summary = useMemo(() => failureSummary(posts), [posts]);
   const [dismissed, setDismissed] = useState(null); // { kind, count } when closed
   if (!summary) return null;
   if (dismissed && dismissed.kind === summary.kind && summary.count <= dismissed.count) return null;
+  return { summary, dismiss: () => setDismissed(summary) };
+}
+
+// Health strip at the top of the wall when posts keep failing to load: a
+// hairline-ruled row like a magazine's errata notice (no filled box), a danger
+// icon, the reason, and one accent text action.
+export function FetchHealth({ health: { summary, dismiss }, onRetryAll, onLogin }) {
+  const t = useCollectionTheme();
   const copy = COPY[summary.kind](summary.count);
   const act = summary.kind === 'login' ? onLogin : onRetryAll;
   const action = (
@@ -50,7 +55,7 @@ export function FetchHealth({ posts, onRetryAll, onLogin }) {
       </View>
       {!copy.detail && action}
       <View style={[styles.close, copy.detail && styles.closeTop]}>
-        <IconButton name="close" label="先不要提醒" color={t.mutedForeground} size={icon.md} onPress={() => setDismissed(summary)} />
+        <IconButton name="close" label="先不要提醒" color={t.mutedForeground} size={icon.md} onPress={dismiss} />
       </View>
     </View>
   );

@@ -70,14 +70,17 @@ export function nameFromDocumentUri(uri) {
   return decoded.split('/').pop().replace(/^[^:]*:/, '');
 }
 
-// Our backup files in a folder listing: [{ uri, name }]. A file counts only if its
-// name is certain — readable from its URI, or remembered from when we wrote it.
+// The files in a folder listing that this install wrote: [{ uri, name }]. A file
+// that merely looks like ours is left alone: after a reinstall or on a new phone
+// it is the old collection's backup, possibly the only complete copy.
 export function resolveBackupFiles(uris, ownFiles = []) {
-  const known = new Map(ownFiles.map((f) => [f.uri, f.name]));
+  const byUri = new Map(ownFiles.map((f) => [f.uri, f.name]));
+  const byName = new Set(ownFiles.map((f) => f.name));
   const out = [];
   for (const uri of uris) {
     const fromUri = nameFromDocumentUri(uri);
-    const name = isBackupFileName(fromUri) ? fromUri : known.get(uri);
+    // Same file listed under another form of its URI: matched by its exact name.
+    const name = byUri.get(uri) || (byName.has(fromUri) ? fromUri : null);
     if (isBackupFileName(name)) out.push({ uri, name });
   }
   return out;

@@ -11,6 +11,40 @@ export function indexTags(tags) {
   return { byId, parents, children };
 }
 
+// The tag list after merging `fromId` into `toId`. Tags are two levels deep, so
+// when a 大標籤 goes into a 小標籤 its own 小標籤 move beside that one (under the
+// same 大標籤), not below it, where no screen or filter would show them.
+export function mergeTagTree(tags, fromId, toId) {
+  const to = tags.find((t) => t.id === toId);
+  if (!to || fromId === toId) return tags;
+  // Merged into its own 小標籤: that one takes its place as a 大標籤.
+  const home = to.parentId && to.parentId !== fromId ? tags.find((t) => t.id === to.parentId) || to : to;
+  return tags
+    .filter((t) => t.id !== fromId)
+    .map((t) => {
+      if (t.id === toId) return to.parentId === fromId ? { ...t, parentId: null } : t;
+      return t.parentId === fromId ? { ...t, parentId: home.id, color: home.color } : t;
+    });
+}
+
+// Tags that ended up below a 小標籤 (merges before build 58, or a backup of such
+// a collection) are in no screen. Returns [{ id, parentId, color }]: where each
+// belongs, under the 大標籤 at the top of its chain.
+export function misplacedTags(tags) {
+  const byId = Object.fromEntries(tags.map((t) => [t.id, t]));
+  const out = [];
+  for (const t of tags) {
+    let top = t;
+    const seen = new Set([t.id]);
+    while (top.parentId && byId[top.parentId] && !seen.has(top.parentId)) {
+      top = byId[top.parentId];
+      seen.add(top.id);
+    }
+    if (t.parentId && t.parentId !== top.id && top !== t) out.push({ id: t.id, parentId: top.id, color: top.color });
+  }
+  return out;
+}
+
 // "追星 › 星光少年團" for a child, "追星" for a parent.
 export function tagLabel(tag, byId) {
   const parent = tag.parentId && byId[tag.parentId];

@@ -1,5 +1,7 @@
 // The script the app injects into its hidden WebView to read a post
 // (src/injected.js), run in a real browser against stand-in Threads pages:
+// - it reports the post while the rest of the HTML is still arriving, once the
+//   whole blob is there, and not from a blob that only mentions the post;
 // - it reads the post's JSON as soon as the HTML is parsed, while an image is
 //   still loading (it used to wait for the whole page);
 // - injected again and again while the page loads (as the app does), it replies
@@ -36,6 +38,18 @@ function serve() {
       return;
     }
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    if (url.pathname === '/@u/post/STREAM1') {
+      // Sent in pieces, like a real server does: a preview that names the post
+      // (0 ms), half of the post's own blob (300 ms), the rest (700 ms), and the
+      // end of the page only after 4 s.
+      const own = POST_JSON.replace('ABC123', 'STREAM1');
+      const preview = JSON.stringify({ link: { code: 'STREAM1' }, other: { code: 'X', media_type: 1, image_versions2: { candidates: [] } } });
+      res.write(`<!doctype html><html><head><meta charset="utf-8"></head><body>${' '.repeat(2048)}<script type="application/json">${preview}</script>`);
+      setTimeout(() => res.write(`<script type="application/json">${own.slice(0, 60)}`), 300);
+      setTimeout(() => res.write(`${own.slice(60)}</script><p>more</p>`), 700);
+      setTimeout(() => res.end('</body></html>'), 4000);
+      return;
+    }
     if (url.pathname === '/@u/post/ABC123') {
       res.end(page(`<script type="application/json">${POST_JSON}</script><img src="/slow.png">`));
     } else if (url.pathname === '/share/S1/') {
@@ -70,6 +84,17 @@ run(__filename, async ({ newPage, check, step }) => {
   };
 
   try {
+    await step('reads while the page is still arriving', async () => {
+      messages.length = 0;
+      const since = Date.now();
+      await page.goto(`${origin}/@u/post/STREAM1`, { waitUntil: 'commit' });
+      await inject('STREAM1', 'STREAM1', 'n0', since);
+      const got = await waitFor(() => messages.length > 0, 3500);
+      const ms = got && messages[0].at - since;
+      check('reply before the HTML has ended', got && ms < 2500, got ? `${ms} ms` : 'no reply');
+      check('from the whole blob of the post itself', got && messages[0].json.length === 1 && JSON.parse(messages[0].json[0]).data.post.code === 'STREAM1');
+    });
+
     await step('reads before the page finishes loading', async () => {
       messages.length = 0;
       const since = Date.now();

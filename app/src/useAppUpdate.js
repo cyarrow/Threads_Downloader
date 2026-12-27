@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
-import { Linking } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Linking } from 'react-native';
 import Constants from 'expo-constants';
-import { checkForUpdate } from './updates';
+import { RECHECK_MS, checkForUpdate } from './updates';
 import { clearOldUpdates, downloadApk, installsInApp, openInstallPermission, openInstaller } from './apkInstaller';
 import { FAILURE_TEXT, progressChanged, progressLabel } from './updateInstall';
 
-// The newer APK on GitHub Releases, if any: checked at launch (the wall's
-// banner) and on demand from 設定 (`checkNow`, which reports in `status`).
+// The newer APK on GitHub Releases, if any: checked at launch and when the
+// app comes back after a while (the wall's banner), and on demand from 設定 (`checkNow`, which reports in `status`).
 // `start()` downloads it inside the app and opens Android's installer; `phase`:
 //   idle | downloading { written, total } | ready (back from the installer
 //   without updating: install again, or allow installs) | failed { reason, message }
@@ -23,16 +23,37 @@ export function useAppUpdate() {
     clearOldUpdates();
   }, []);
 
-  useEffect(() => {
-    if (releasesRepo && buildNumber) checkForUpdate(releasesRepo, buildNumber).then(setUpdate);
+  const checkedAt = useRef(0); // last check that got an answer
+  const dismissed = useRef(null); // build put off with 稍後再說, until the next launch
+  const check = useCallback(async () => {
+    const result = await checkForUpdate(releasesRepo, buildNumber || 0);
+    if (result.status !== 'failed') checkedAt.current = Date.now();
+    return result;
   }, [releasesRepo, buildNumber]);
+
+  // Android keeps the app alive for days, so launch alone would miss releases.
+  useEffect(() => {
+    if (!releasesRepo || !buildNumber) return;
+    const quiet = async () => {
+      if (busy.current || Date.now() - checkedAt.current < RECHECK_MS) return;
+      const { release } = await check();
+      if (release && release.build !== dismissed.current && !busy.current) setUpdate(release);
+    };
+    quiet();
+    const sub = AppState.addEventListener('change', (next) => next === 'active' && quiet());
+    return () => sub.remove();
+  }, [releasesRepo, buildNumber, check]);
 
   const checkNow = async () => {
     if (!releasesRepo) return;
     setStatus('檢查中…');
-    const found = await checkForUpdate(releasesRepo, buildNumber || 0);
-    setUpdate(found);
-    setStatus(found ? `build ${found.build} 可更新，點一下` : '已是最新版本');
+    const { status: outcome, release } = await check();
+    if (outcome === 'failed') {
+      setStatus('檢查失敗，請確認網路後再試');
+      return;
+    }
+    setUpdate(release);
+    setStatus(release ? null : '已是最新版本');
   };
 
   const fail = (reason) => setInstall({ phase: 'failed', reason, message: FAILURE_TEXT[reason] || FAILURE_TEXT.network });
@@ -94,6 +115,7 @@ export function useAppUpdate() {
     settingsStatus,
     settingsPress,
     dismiss: () => {
+      dismissed.current = update?.build ?? null;
       setUpdate(null);
       if (!busy.current) setInstall({ phase: 'idle' });
     },

@@ -1,8 +1,9 @@
-import { memo, useRef } from 'react';
+import { memo, useMemo, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { cardStill, imageSource } from '../media';
+import { canDownload, withOriginals } from '../originalsModel';
 import { tagHue, tagLabel } from '../tagModel';
 import { TOUCH, icon, space, useCollectionTheme } from '../tokens';
 import { TagChip } from './base';
@@ -56,6 +57,7 @@ function StreamPostImpl({ post, index, width, active, onTag, onAuthor, onAction,
   const hue = tags[0] ? tagHue(tags[0], index.byId) : 'slate';
   const still = cardStill(post);
   const deleted = post.status === 'sourceDeleted';
+  const media = useMemo(() => withOriginals(post), [post]);
   const film = t.printFrame;
   // 底片 insets the photo as a print (like PostDetail); 雜誌 runs it edge to edge.
   const mediaWidth = film ? width - PRINT_MARGIN * 2 - PRINT_INSET : width;
@@ -85,7 +87,7 @@ function StreamPostImpl({ post, index, width, active, onTag, onAuthor, onAction,
           </Text>
           <Text style={[t.font.caption, styles.dateline, { color: t.mutedForeground }]}>
             收藏於 {shortDate(post.savedAt)}
-            {deleted ? ' · 原貼文已刪除' : ''}
+            {deleted ? ' · 原貼文已刪除或不公開' : ''}
           </Text>
         </Pressable>
         {!!post.caption &&
@@ -104,7 +106,7 @@ function StreamPostImpl({ post, index, width, active, onTag, onAuthor, onAction,
         // Keyed by post so a recycled cell never inherits another post's page or player.
         <MediaPager
           key={post.id}
-          media={post.media}
+          media={media}
           width={mediaWidth}
           placeholder={imageSource(post.cover)}
           onStale={reportStale}
@@ -152,7 +154,7 @@ function StreamPostImpl({ post, index, width, active, onTag, onAuthor, onAction,
           )}
         </View>
         <View style={styles.actions}>
-          {!deleted && <Action iconName="download-outline" label="下載" onPress={act('download')} />}
+          {canDownload(post) && <Action iconName="download-outline" label="下載" onPress={act('download')} />}
           <Action iconName={post.featured ? 'star' : 'star-outline'} label={post.featured ? '取消精選' : '設為精選'} onPress={act('feature')} />
           <Action iconName="open-outline" label="開啟原文" onPress={act('open')} />
         </View>

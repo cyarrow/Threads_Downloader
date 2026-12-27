@@ -3,11 +3,13 @@ import { Linking, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as Clipboard from 'expo-clipboard';
 import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { WebView } from 'react-native-webview';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useShareIntent } from './src/shareIntent';
 import { parseThreadsUrl } from './src/threads';
 import { useAppUpdate } from './src/useAppUpdate';
+import { SessionCleaner } from './src/SessionCleaner';
+import { shareErrorLog } from './src/errorLog';
+import { ErrorBoundary, ErrorScreen } from './src/ui/ErrorScreen';
 import { useDownloads } from './src/useDownloads';
 import { CollectionProvider, useCollection } from './src/collection/store';
 import { useBrandFont } from './src/collection/fonts';
@@ -34,16 +36,18 @@ import { CardMenu, Toast } from './src/collection/ui/Overlays';
 import { BatchTagSheet, ConfirmDeleteSheet, SELECTION_BAR_HEIGHT } from './src/collection/ui/Selection';
 import { PostDetail } from './src/collection/ui/PostDetail';
 import { SaveSheet } from './src/collection/ui/SaveSheet';
-import { AddLinkSheet, DownloadPickerSheet, DownloadPill, LoginSheet, SettingsSheet } from './src/collection/ui/AppSheets';
+import { AddLinkSheet, DownloadPickerSheet, DownloadPill, LoginSheet, LogoutSheet, SettingsSheet } from './src/collection/ui/AppSheets';
 
 export default function App() {
   // Gesture Handler needs its root view once, around everything that uses gestures.
   return (
-    <GestureHandlerRootView style={styles.root}>
-      <SafeAreaProvider>
-        <Root />
-      </SafeAreaProvider>
-    </GestureHandlerRootView>
+    <ErrorBoundary>
+      <GestureHandlerRootView style={styles.root}>
+        <SafeAreaProvider>
+          <Root />
+        </SafeAreaProvider>
+      </GestureHandlerRootView>
+    </ErrorBoundary>
   );
 }
 
@@ -61,8 +65,24 @@ function Root() {
   useBrandFont();
   return (
     <CollectionProvider onNotice={onNotice}>
-      <Home listenNotices={listenNotices} />
+      <Opened>
+        <Home listenNotices={listenNotices} />
+      </Opened>
     </CollectionProvider>
+  );
+}
+
+// Home, or what went wrong if the collection couldn't be opened.
+function Opened({ children }) {
+  const { loadError, reload } = useCollection();
+  if (!loadError) return children;
+  return (
+    <ErrorScreen
+      title="打不開收藏"
+      body="讀取手機裡的收藏時出了問題。請再試一次；如果手機空間快滿了，先清出一些空間。"
+      error={loadError}
+      onRetry={reload}
+    />
   );
 }
 
@@ -85,6 +105,7 @@ function Home({ listenNotices }) {
   const [addOpen, setAddOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
+  const [logout, setLogout] = useState(null); // null | 'ask' | 'clearing'
   const [tagsOpen, setTagsOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false); // 設定 › 自動標籤規則
   const [ruleDraft, setRuleDraft] = useState(null); // 「為 @author 建立規則」 from a post
@@ -135,7 +156,7 @@ function Home({ listenNotices }) {
   // share-intent effect below can call it.
   const collect = (text, { fromShare = false } = {}) => c.addFromUrl(text).then((res) => save.openCollected(res, fromShare));
 
-  // "Share → Threads 下載" from the Threads app. Waits until the collection has loaded.
+  // "Share → Threads 收藏" from the Threads app. Waits until the collection has loaded.
   const takeShare = useEffectEvent(() => {
     const text = shareIntent.webUrl || shareIntent.text || '';
     resetShareIntent();
@@ -150,6 +171,7 @@ function Home({ listenNotices }) {
       listenNotices((notice) => {
         if (notice.kind === 'duplicate') setToast({ message: '這篇之前收藏過了，標籤已合併到原本的卡片' });
         else if (notice.kind === 'login') setLoginOpen(true);
+        else if (notice.kind === 'limited') setToast({ message: 'Threads 暫時限制讀取，過一陣子再試' });
         else if (notice.kind === 'failed') setToast({ message: '有一篇貼文讀取失敗，可以在卡片上重試' });
         else if (notice.kind === 'saveFailed') setToast({ message: '剛才的變更沒有存進資料庫，畫面已還原成儲存的內容' });
       }),
@@ -212,9 +234,16 @@ function Home({ listenNotices }) {
 
   const onLoggedIn = () => {
     setLoginOpen(false);
+    setToast({ message: '已登入 Threads' });
     c.retryLoginFailures();
     downloads.resumeAfterLogin();
   };
+  const { noteLogout } = c;
+  const onLoggedOut = useCallback(() => {
+    setLogout(null);
+    noteLogout();
+    setToast({ message: '已登出 Threads，收藏都還在' });
+  }, [noteLogout]);
 
   // --- 作者頁: tapping an @handle (post detail, 串流, 翻翻) opens it in 收藏;
   // back returns to the tab and post detail it was opened from.
@@ -399,13 +428,9 @@ function Home({ listenNotices }) {
         </View>
       )}
 
-      {/* Hidden WebViews that read posts with the user's Threads session. */}
+      {/* Hidden WebView that reads posts with the user's Threads session. */}
       {c.fetcherView}
-      {dl.webViewProps && (
-        // react-native-webview wraps the page in a container with flex: 1; hide that
-        // container too, or it takes half the screen while a download is read.
-        <WebView key={dl.webViewKey} {...dl.webViewProps} sharedCookiesEnabled style={styles.hiddenWeb} containerStyle={styles.hiddenWeb} />
-      )}
+      {logout === 'clearing' && <SessionCleaner onDone={onLoggedOut} />}
 
       <CardMenu post={menuPost} selectable={menuSelectable && !!currentWall} onClose={() => setMenuPost(null)} onAction={onAction} />
       {sel.sheet === 'tags' && (
@@ -460,6 +485,11 @@ function Home({ listenNotices }) {
           setSettingsOpen(false);
           setLoginOpen(true);
         }}
+        onLogout={() => {
+          setSettingsOpen(false);
+          setLogout('ask');
+        }}
+        onErrorLog={() => shareErrorLog(update.version).catch(() => setToast({ message: '匯出失敗，請再試一次' }))}
         onTags={() => {
           setSettingsOpen(false);
           setTagsOpen(true);
@@ -491,6 +521,7 @@ function Home({ listenNotices }) {
           onDelete={c.deleteTag}
         />
       )}
+      <LogoutSheet visible={logout === 'ask'} onClose={() => setLogout(null)} onConfirm={() => setLogout('clearing')} />
       <LoginSheet visible={loginOpen} onClose={() => setLoginOpen(false)} onLoggedIn={onLoggedIn} />
       <SafeAreaInsetsContext.Provider value={toastInsets}>
         <Toast
@@ -511,5 +542,4 @@ function Home({ listenNotices }) {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   content: { flex: 1 },
-  hiddenWeb: { position: 'absolute', width: 1, height: 1, opacity: 0 },
 });

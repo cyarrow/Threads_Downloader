@@ -69,33 +69,29 @@ test('names are read from path-like document URIs only', () => {
   assert.equal(isBackupFileName(nameFromDocumentUri('content://com.google.android.apps.docs.storage/document/acc%3D1%3Bdoc%3Dencoded%3Dabc')), false);
 });
 
-test('pruning keeps the newest five of our files and never touches anything else', () => {
+test('pruning keeps the newest five files this install wrote', () => {
   const dir = 'content://com.android.externalstorage.documents/tree/primary%3ABk/document/primary%3ABk%2F';
-  const names = [
-    'threads-collection-20261020-090000.json',
-    'threads-collection-20261025.json',
-    'threads-collection-20261027-210000.json',
-    'threads-collection-20261029-210000.json',
-    'threads-collection-20261030-210000.json',
-    'threads-collection-20261031-210000.json',
-    'threads-collection-20261101-210000.json',
-    'notes.json',
-    'threads-collection-final.json',
-  ];
-  const uris = names.map((n) => dir + encodeURIComponent(n));
-  const opaque = 'content://com.google.android.apps.docs.storage/document/acc%3D1%3Bdoc%3D99';
-  const unknownOpaque = 'content://com.google.android.apps.docs.storage/document/acc%3D1%3Bdoc%3D98';
-  const own = [{ uri: opaque, name: 'threads-collection-20261102-080000.json' }];
-  const files = resolveBackupFiles([...uris, opaque, unknownOpaque], own);
-  assert.equal(files.length, 8, 'own opaque file is known; unknown opaque one is skipped; non-matching names skipped');
-  const del = planPrune(files);
-  assert.deepEqual(
-    del.map((f) => f.name),
-    ['threads-collection-20261027-210000.json', 'threads-collection-20261025.json', 'threads-collection-20261020-090000.json'],
+  const names = ['20261025-080000', '20261027-210000', '20261029-210000', '20261030-210000', '20261031-210000', '20261101-210000'].map(
+    (d) => `threads-collection-${d}.json`,
   );
-  assert.equal(files.length - del.length, KEEP_BACKUPS);
-  assert.ok(!del.some((f) => f.uri === opaque), 'newest (own) file kept');
+  const opaque = 'content://com.google.android.apps.docs.storage/document/acc%3D1%3Bdoc%3D99';
+  const own = [{ uri: opaque, name: 'threads-collection-20261102-080000.json' }, ...names.map((n) => ({ uri: dir + encodeURIComponent(n), name: n }))];
+  const others = ['notes.json', 'threads-collection-final.json'].map((n) => dir + encodeURIComponent(n));
+  const files = resolveBackupFiles([...own.map((f) => f.uri), ...others], own);
+  assert.equal(files.length, 7);
+  assert.deepEqual(planPrune(files).map((f) => f.name), [names[1], names[0]]);
+  assert.equal(files.length - planPrune(files).length, KEEP_BACKUPS);
   assert.deepEqual(planPrune(files.slice(0, 3)), []);
+  // The same file listed under another form of its URI is still ours.
+  assert.equal(resolveBackupFiles([`content://x/document/raw%3A%2FBk%2F${names[0]}`], own).length, 1);
+});
+
+test('a new phone never prunes the old phone’s backups in the same folder', () => {
+  const dir = 'content://com.android.externalstorage.documents/tree/primary%3ABk/document/primary%3ABk%2F';
+  const old = ['threads-collection-20260101-090000.json', 'threads-collection-20260102-090000.json'].map((n) => dir + n);
+  const own = Array.from({ length: 6 }, (_, i) => ({ uri: `${dir}threads-collection-2026110${i + 1}-090000.json`, name: `threads-collection-2026110${i + 1}-090000.json` }));
+  const del = planPrune(resolveBackupFiles([...old, ...own.map((f) => f.uri)], own));
+  assert.deepEqual(del.map((f) => f.uri), [own[0].uri]);
 });
 
 test('rememberFile keeps a bounded newest-first list without duplicates', () => {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { UNCATEGORIZED, filterPosts, foldChips, indexTags, tagHue, tagLabel } from '../src/collection/tagModel.js';
+import { UNCATEGORIZED, filterPosts, foldChips, indexTags, mergeTagTree, misplacedTags, tagHue, tagLabel } from '../src/collection/tagModel.js';
 
 const tags = [
   { id: 'fan', name: '追星', parentId: null, color: 'rose' },
@@ -57,4 +57,32 @@ test('foldChips folds overflow into +N but keeps selected chips visible', () => 
   assert.deepEqual(f.visible.map((t) => t.id), ['a', 'b', 'c', 'e']);
   assert.equal(f.hidden, 1);
   assert.equal(foldChips(items, [], 3, true).hidden, 0);
+});
+
+test('merging a 大標籤 into a 小標籤 keeps its 小標籤 visible', () => {
+  const tags = [
+    { id: 'food', name: '美食', parentId: null, color: 'orange' },
+    { id: 'cafe', name: '咖啡', parentId: 'food', color: 'orange' },
+    { id: 'life', name: '生活', parentId: null, color: 'green' },
+    { id: 'home', name: '居家', parentId: 'life', color: 'green' },
+  ];
+  const merged = mergeTagTree(tags, 'food', 'home');
+  assert.deepEqual(merged.find((t) => t.id === 'cafe'), { id: 'cafe', name: '咖啡', parentId: 'life', color: 'green' });
+  assert.equal(merged.some((t) => t.id === 'food'), false);
+  assert.deepEqual(misplacedTags(merged), []);
+  // Into a 大標籤: below it, as before. Into its own 小標籤: that one moves up.
+  assert.equal(mergeTagTree(tags, 'food', 'life').find((t) => t.id === 'cafe').parentId, 'life');
+  assert.equal(mergeTagTree(tags, 'food', 'cafe').find((t) => t.id === 'cafe').parentId, null);
+});
+
+test('tags already hidden by an earlier merge are found', () => {
+  const tags = [
+    { id: 'life', parentId: null, color: 'green' },
+    { id: 'home', parentId: 'life', color: 'green' },
+    { id: 'cafe', parentId: 'home', color: 'orange' },
+  ];
+  assert.deepEqual(misplacedTags(tags), [{ id: 'cafe', parentId: 'life', color: 'green' }]);
+  assert.deepEqual(misplacedTags(tags.slice(0, 2)), []);
+  // A loop in a damaged file ends too.
+  misplacedTags([{ id: 'a', parentId: 'b' }, { id: 'b', parentId: 'a' }]);
 });

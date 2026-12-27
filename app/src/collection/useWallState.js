@@ -81,7 +81,7 @@ export function useWallState({ c, index }) {
   };
   const pullRefresh = () => {
     setRefreshing(true);
-    c.posts.filter((p) => p.status === 'failed').forEach((p) => c.retry(p.id));
+    c.retryAllFailed();
     setTimeout(() => setRefreshing(false), 600);
   };
 
